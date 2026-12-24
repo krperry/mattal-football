@@ -156,8 +156,10 @@ def test_quarter_is_150_seconds_and_game_ends():
 
 
 def test_pro_2_is_fifty_percent_faster():
-    assert LEVELS["Pro 1"] / LEVELS["Pro 2"] == pytest.approx(1.5)
-    assert LEVELS["Half speed"] == 2 * LEVELS["Pro 1"]
+    assert LEVELS["regular"] / LEVELS["50 percent faster"] == (
+        pytest.approx(1.5))
+    assert LEVELS["half"] == 2 * LEVELS["regular"]
+    assert LEVELS["super fast"] == LEVELS["regular"] / 2
 
 
 def test_pitch_is_higher_when_closer():
@@ -168,7 +170,7 @@ def test_pitch_is_higher_when_closer():
 @pytest.mark.parametrize("seed", range(200))
 def test_random_games_stay_legal(seed):
     r = random.Random(seed)
-    g = Game("Pro 2", random.Random(seed))
+    g = Game("50 percent faster", random.Random(seed))
     for _ in range(100000):
         if g.state == OVER:
             break

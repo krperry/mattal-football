@@ -52,11 +52,12 @@ also click the menu and the keys drawn on the handheld.
 
 ## The menu
 
-- **Half speed:** half as fast as Pro 1, for learning
-- **Pro 1:** regular speed
-- **Pro 2:** 50 percent faster
-- **Settings:** the opening announcement and the sounds for blind players.
-  Both start on, and the game remembers your choices.
+- **Play:** start a game
+- **Settings:** press Enter to change one. The game remembers your choices.
+  - Speed: half, regular, 50 percent faster or super fast. It starts on
+    regular.
+  - Opening announcement: on or off. It starts on.
+  - Sounds for blind players: on or off. It starts on.
 - **Help:** learn the sounds, how to play, and about, which gives the version
 
 Players who can see the field can turn off the sounds for blind players. A
@@ -79,8 +80,8 @@ run through a row that goes silent.
 - Four quarters of 15 game minutes, each 2 1/2 real minutes. The clock runs
   only during a play.
 - A kick goes 1 to 65 yards. The computer decides punt or field goal.
-- Pro 2 defense is 50 percent faster than Pro 1. Half speed is an addition
-  that the original did not have.
+- The regular speed is the original Pro 1, and 50 percent faster is Pro 2.
+  Half speed and super fast, which is twice the regular speed, are additions.
 - Two players take turns on offense. The computer plays defense.
 
 Manual: <https://archive.org/details/manuals-handheld-games-Mattel-Football>
@@ -94,7 +95,7 @@ Manual: <https://archive.org/details/manuals-handheld-games-Mattel-Football>
 - **Tacklers:** they line up as in that recording. They choose their moves
   the way the designers' 1977 prototype program does, described on the same
   page. This is new code, not a copy of the original program.
-- **Speed:** Pro 1 is estimated from a few seconds of the recording.
+- **Speed:** Regular is estimated from a few seconds of the recording.
 - **Running backward:** the designers' prototype and the manual have only
   forward and sideways moves. We added it because players remember it.
 - **Our own:** the tackler beeps, step, tick, first down, kick and sideline

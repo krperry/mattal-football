@@ -14,9 +14,11 @@ QUARTER_MINUTES = 15.0
 QUARTER_SECONDS = 150  # a 15 minute quarter lasts 2 1/2 real minutes
 TEAMS = ("Home", "Visitor")
 
-# Seconds between defensive moves. Pro 1 is timed from video of a real unit,
-# and the manual says Pro 2 is 50 percent faster. Half speed is our addition.
-LEVELS = {"Half speed": 1.0, "Pro 1": 0.5, "Pro 2": 0.5 / 1.5}
+# Seconds between defensive moves. Regular is Pro 1, timed from video of a real
+# unit. The manual says Pro 2 is 50 percent faster. Half speed and super fast,
+# which is twice the regular speed, are our additions.
+LEVELS = {"half": 1.0, "regular": 0.5, "50 percent faster": 0.5 / 1.5,
+          "super fast": 0.25}
 
 # (lane, column) of the five tacklers, as seen on a real unit: three across
 # the line, one behind them, and the "safety man" at the far end.
@@ -26,7 +28,7 @@ READY, LIVE, DEAD, OVER = "ready", "live", "dead", "over"
 
 
 class Game:
-    def __init__(self, level="Pro 1", rng=None):
+    def __init__(self, level="regular", rng=None):
         self.move_delay = LEVELS[level]
         self.level = level
         self.rng = rng or random.Random()

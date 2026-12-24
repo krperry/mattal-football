@@ -137,21 +137,36 @@ def open_line(app, *lines):
         app.key(pygame.K_RETURN)
 
 
-def test_main_menu_has_three_games_settings_and_help(app):
+def test_main_menu_has_play_settings_and_help(app):
     open_line(app)
-    assert app.page_items() == ["Half speed, for learning",
-                                "Pro 1, regular speed",
-                                "Pro 2, 50 percent faster",
-                                "Settings", "Help"]
-    for line, level in main.GAMES.items():
-        open_line(app, line)
-        assert app.game.level == level
+    assert app.page_items() == ["Play", "Settings", "Help"]
+
+
+def test_speed_starts_regular_and_is_remembered(app):
+    assert app.game.level == "regular"
+    open_line(app, "Settings")
+    assert app.page_items()[0] == "Speed: regular"
+    for speed in ("50 percent faster", "super fast", "half", "regular"):
+        open_line(app, "Settings", main.SPEED)
+        assert app.spoken[-1] == f"Speed: {speed}"
+        assert App(speak=lambda text, interrupt=True: None).speed == speed
+        open_line(app, "Play")
+        assert app.game.level == speed
+        assert app.spoken[-1].startswith(f"Speed: {speed}. Home ball")
+
+
+def test_damaged_speed_setting_is_regular(app):
+    main.SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    for text in ("", "[]", "{}", '{"speed": "warp"}', '{"speed": [1]}'):
+        main.SETTINGS.write_text(text)
+        assert main.load_speed() == "regular"
 
 
 def test_both_settings_start_on_and_are_remembered(app):
     open_line(app, "Settings")
-    assert app.page_items() == ["Opening announcement: on",
-                                "Sounds for blind players: on"]
+    assert app.page_items()[1:] == ["Opening announcement: on",
+                                    "Sounds for blind players: on"]
+    app.key(pygame.K_DOWN)
     app.key(pygame.K_RETURN)
     app.key(pygame.K_DOWN)
     app.key(pygame.K_RETURN)
@@ -197,7 +212,7 @@ def test_right_arrow_works_like_enter_in_the_menus(app):
     app.key(pygame.K_RIGHT)
     assert app.page == "Settings"
     app.key(pygame.K_RIGHT)
-    assert app.spoken[-1] == "Opening announcement: off"
+    assert app.spoken[-1] == "Speed: 50 percent faster"
     open_line(app, "Help")
     app.key(pygame.K_RIGHT)
     assert app.page == "Learn the sounds"
@@ -222,7 +237,7 @@ def test_game_without_indicators_has_only_game_sounds(app):
     app.key(pygame.K_ESCAPE)
     beeps, played = [], []
     app.indicators = False
-    open_line(app, "Pro 1, regular speed")
+    open_line(app, "Play")
     count = len(app.spoken)
     app.beep = lambda *a: beeps.append(a)
     app.effects = type("Channel", (), {
