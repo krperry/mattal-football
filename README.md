@@ -6,9 +6,15 @@ its red LED field and keys, for sighted players.
 
 ## Start
 
-    uv run main.py
+On Windows, download the installer from the
+[latest release](https://github.com/krperry/mattal-football/releases/latest)
+and run it. You do not need Python or an administrator password. The installer
+is not signed, so Windows may warn about it.
 
-The first run installs what it needs.
+To run from the source code instead, install
+[uv](https://docs.astral.sh/uv/) and use:
+
+    uv run main.py
 
 It speaks through JAWS, NVDA or another running screen reader, and uses
 Windows speech if there is none.
@@ -119,6 +125,19 @@ makes `dist/LEDFootballSetup-<version>.exe` with Inno Setup 6. It then
 deletes older installers from `dist`. The installer needs no administrator
 password, and players do not need Python. If Inno Setup is not in
 `C:\tools\Inno Setup 6`, change the path in `build.ps1`.
+
+## Make a release
+
+1. Set the new version in `main.py` and `pyproject.toml`.
+2. Add a part for it to the top of `CHANGELOG.md`.
+3. Commit and push to `main`.
+4. Run `pwsh -File release.ps1`.
+
+This runs the tests, builds the installer as above, and publishes it on
+GitHub with the changelog's part as the notes. Older installers are deleted
+from `dist`. Older releases stay on GitHub, and the link to the latest release
+always leads to the newest. You need the
+[GitHub command line](https://cli.github.com/).
 
 ## Files
 

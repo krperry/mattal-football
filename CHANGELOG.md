@@ -1,0 +1,17 @@
+# Changelog
+
+The version is in `main.py` and `pyproject.toml`, and a test checks that they
+match. Changes before 1.9.0 are in the Git history.
+
+## 1.9.0, 24 December 2026
+
+The first release on GitHub.
+
+- The 1977 handheld football game, played by ear, by sight, or both
+- Sounds for the tacklers, the clock, first downs, tackles and touchdowns
+- Speech through JAWS, NVDA, other screen readers or Windows
+- A drawing of the handheld with its red lights and keys
+- Four speeds, from half speed for learning to super fast
+- Three difficulty levels: easy, medium and original
+- Lessons for the sounds, and full help
+- A Windows installer
