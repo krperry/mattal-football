@@ -93,7 +93,7 @@ def test_pause_stops_the_defense(app):
 def test_mashing_keys_on_every_page_never_crashes(app):
     keys = [pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT,
             pygame.K_s, pygame.K_c, pygame.K_k, pygame.K_p, pygame.K_r,
-            pygame.K_F2, pygame.K_F4, pygame.K_RETURN]
+            pygame.K_F2, pygame.K_RETURN]
     r = random.Random(3)
     for i in range(6000):
         app.key(pygame.K_ESCAPE if i % 900 == 899 else r.choice(keys),
@@ -361,13 +361,13 @@ def test_skipping_with_an_unused_key_still_speaks_the_menu(app):
     assert len(spoken) == 1 and spoken[0].startswith("LED Football")
 
 
-def test_f4_turns_the_announcer_off_for_good(app):
-    app.key(pygame.K_F4)
+def test_settings_turn_the_announcer_off_for_good(app):
+    open_line(app, "Settings", main.ANNOUNCER)
     assert "announcement: off" in app.spoken[-1]
     a, spoken, played = start_app()
     run_for(a, 2)
     assert played == [] and spoken[0].startswith("LED Football")
-    a.key(pygame.K_F4)
+    open_line(app, "Settings", main.ANNOUNCER)
     assert main.load_setting("announcement")
 
 

@@ -15,9 +15,8 @@ Windows speech if there is none.
 
 ## Opening announcement
 
-An announcer welcomes you each time the game starts and tells you the main
-keys. Press any key to skip it. Press F4 or A to turn it off, so you do not
-hear it again, or back on. The setting is remembered.
+An announcer welcomes you each time the game starts. Press any key to skip
+it. To turn it off or back on, choose Settings in the main menu.
 
 ## What you hear
 
@@ -44,7 +43,6 @@ hear it again, or back on. The setting is remembered.
 - R: repeat the last message
 - F1 or H: show and speak what to do now; press again for the full help page
 - F2: also hear the rows beside you, one in each ear
-- F4 or A: opening announcement on or off
 - Escape: menu
 
 Many laptops need Fn for the F keys, so the letters do the same jobs. You can

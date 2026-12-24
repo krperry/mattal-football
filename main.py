@@ -12,7 +12,7 @@ from game import COLUMNS, DEAD, LANES, LIVE, OVER, READY, TEAMS, Game
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
 NAME = "LED Football"
-VERSION = "1.6.0"                # keep the same as pyproject.toml
+VERSION = "1.6.1"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
 GAMES = {"Pro 1, regular speed": "Pro 1", "Pro 2, 50 percent faster": "Pro 2"}
 ANNOUNCER, BLIND_SOUNDS = "Opening announcement", "Sounds for blind players"
@@ -33,7 +33,7 @@ READER_KEYS = CONTROL_KEYS + (
     pygame.K_INSERT, pygame.K_KP0)
 
 # Many laptops need Fn for the F keys, so letters do the same jobs.
-SAME_KEYS = {pygame.K_h: pygame.K_F1, pygame.K_a: pygame.K_F4}
+SAME_KEYS = {pygame.K_h: pygame.K_F1}
 
 # Sounds the 1977 unit made. The rest are sound indicators, for
 # playing by ear.
@@ -66,7 +66,7 @@ HELP = [
     "F1 or H tells you what to do now. Press it again for the full help in "
     "your web browser.",
     "Settings, in the main menu, has two choices. One is the opening "
-    "announcement, which F4 or A also turns on and off. The other is the "
+    "announcement. The other is the "
     "sounds for blind players. When those are off, a game has only game "
     "sounds, for players who can see the field.",
     "Two players take turns. One plays Home and the other plays Visitor. The "
@@ -443,9 +443,7 @@ class App:
             self.greet(0.5)              # unless this key says something
         if key != pygame.K_F1:
             self.tip = ""
-        if key == pygame.K_F4:
-            self.toggle(ANNOUNCER)
-        elif key == pygame.K_F1:
+        if key == pygame.K_F1:
             self.show_help()
             return
         elif key == pygame.K_r:
