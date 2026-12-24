@@ -1,0 +1,21 @@
+# Compiles the game and builds the installer into the dist folder.
+$ErrorActionPreference = "Stop"
+Set-Location $PSScriptRoot
+
+$iscc = "C:\tools\Inno Setup 6\ISCC.exe"
+$version = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+
+uv run --group build pyinstaller --noconfirm --clean --windowed --log-level WARN `
+    --name LEDFootball --specpath build --collect-all accessible_output2 `
+    --hidden-import win32com.gen_py main.py
+if ($LASTEXITCODE) { throw "PyInstaller failed" }
+
+$report = Join-Path $PSScriptRoot "build\self-test.txt"
+$test = Start-Process dist\LEDFootball\LEDFootball.exe -Wait -PassThru `
+    -ArgumentList "--self-test", "`"$report`""
+Get-Content $report
+if ($test.ExitCode) { throw "The compiled game failed its self-test" }
+
+& $iscc /Qp "/DAppVersion=$version" installer.iss
+if ($LASTEXITCODE) { throw "Inno Setup failed" }
+Get-Item "dist\LEDFootballSetup-$version.exe" | Select-Object FullName, Length

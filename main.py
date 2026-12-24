@@ -1,0 +1,515 @@
+"""Accessible 1977-style LED football. Run with: python main.py"""
+import sys
+
+import pygame
+
+import sounds
+from game import COLUMNS, DEAD, LANES, LEVELS, LIVE, OVER, READY, TEAMS, Game
+
+WIDTH, HEIGHT = 1000, 620
+CASE, PANEL = (232, 226, 208), (34, 110, 62)
+SCREEN, LINE = (24, 6, 8), (70, 24, 26)
+BRIGHT, DIM, UNLIT = (255, 60, 50), (165, 26, 24), (48, 12, 14)
+INK, WHITE = (30, 30, 30), (255, 255, 255)
+SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc",
+            "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg",
+            "9": "abcdfg"}
+ORDINALS = ("First", "Second", "Third", "Fourth")
+MENU = ["Pro 1, normal defense", "Pro 2, defense 50 percent faster",
+        "Practice, defense at half speed", "Learn the sounds",
+        "How to play", "Quit"]
+LEVEL_FOR_MENU = ("Pro 1", "Pro 2", "Practice")
+
+HELP = [
+    "Hear the field from the runner's position. A beep means a tackler is in "
+    "your row, in front of you. High and fast means he is right next to you. "
+    "Deep and slow means he is far away. Silence means nobody is in front.",
+    "Home runs to the right: press Right Arrow for each yard. Visitor runs "
+    "to the left: press Left Arrow for each yard.",
+    "Up Arrow and Down Arrow change rows. There are three rows. A low thud "
+    "means you are at the sideline.",
+    "Hold Shift with Up or Down Arrow to listen to that row without moving. "
+    "A soft tick means nobody is there.",
+    "After every play press S for status, or C for the score. Either one "
+    "sets up the next play. The play starts when you first move.",
+    "K kicks, on fourth down only. The computer decides between a punt and "
+    "a field goal.",
+    "P pauses. R repeats the last message. F2 turns the sounds for the rows "
+    "beside you on or off. Escape goes back to the menu.",
+    "Two players take turns. One plays Home and the other plays Visitor. The "
+    "computer always plays defense. Alone, you can play both teams.",
+]
+
+
+def make_speaker():
+    """Speak through JAWS, NVDA or another reader, or Windows speech."""
+    try:
+        from accessible_output2.outputs.auto import Auto
+        return Auto().speak
+    except Exception as error:
+        print("No speech available:", error, file=sys.stderr)
+        return lambda text, interrupt=True: print(text)
+
+
+class App:
+    def __init__(self, speak=None):
+        pygame.mixer.pre_init(sounds.RATE, -16, 2, 256)
+        pygame.init()
+        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+        pygame.display.set_caption("LED Football")
+        pygame.key.set_repeat()          # one press is one yard
+        self.font = pygame.font.Font(None, 30)
+        self.small = pygame.font.Font(None, 25)
+        self.speaker = speak or make_speaker()
+
+        def load(wave):
+            return pygame.sndarray.make_sound(sounds.to_pcm(wave))
+        self.sounds = {n: load(getattr(sounds, n)()) for n in (
+            "charge", "whistle", "double_whistle", "step", "sideline",
+            "clear", "kick")}
+        self.beeps = [load(sounds.defender(d)) for d in range(COLUMNS)]
+        pygame.mixer.set_reserved(3)
+        self.front, self.side, self.effects = (
+            pygame.mixer.Channel(i) for i in range(3))
+
+        self.game = None
+        self.page = "menu"               # menu, learn, help or game
+        self.choice = 0
+        self.paused = False
+        self.hear_sides = False
+        self.panel = "status"
+        self.message = ""
+        self.pending = []                # [seconds left, text]
+        self.beep_wait = 0.0
+        self.last_front = None
+        self.side_turn = -1
+        self.blink = 0.0
+        self.running = True
+        self.say("LED Football. Use Up and Down Arrow, then Enter. "
+                 + MENU[0])
+
+    # ---- speech and sound ------------------------------------------------
+    def say(self, text):
+        self.pending.clear()
+        self.message = text
+        self.speaker(text, interrupt=True)
+
+    def say_later(self, seconds, text):
+        self.pending.append([seconds, text])
+
+    def play(self, name):
+        self.effects.play(self.sounds[name])
+
+    def lane_volume(self, offset, level):
+        """Pan the row above or below to an ear, from the runner's view.
+
+        Home faces right, so the row above is on the left hand. Visitor
+        faces left, so it is on the right hand.
+        """
+        if offset == 0:
+            return level, level
+        left = (offset < 0) == (self.game.team == 0)
+        return (level, 0.0) if left else (0.0, level)
+
+    def beep(self, channel, distance, offset, level):
+        channel.play(self.beeps[distance])
+        channel.set_volume(*self.lane_volume(offset, level))
+
+    def update_radar(self, seconds):
+        """Beep for a tackler in front. Silence means the row is clear."""
+        game = self.game
+        self.beep_wait -= seconds
+        front = game.distance_ahead()
+        if front != self.last_front:
+            self.last_front = front
+            self.beep_wait = 0.0
+            if front is None:
+                self.front.stop()
+        if self.beep_wait > 0:
+            return
+        self.beep_wait = 0.12 + 0.05 * ((front or 5) - 1)
+        if front is not None:
+            self.beep(self.front, front, 0, 1.0)
+        if self.hear_sides:
+            self.side_turn = -self.side_turn
+            distance = game.distance_ahead(game.lane + self.side_turn)
+            if distance is not None:
+                self.beep(self.side, distance, self.side_turn, 0.35)
+
+    def listen(self, offset):
+        lane = self.game.lane + offset
+        if not 0 <= lane < LANES:
+            self.play("sideline")
+            return
+        distance = self.game.distance_ahead(lane)
+        if distance is None:
+            self.play("clear")
+        else:
+            self.beep(self.side, distance, offset, 1.0)
+
+    # ---- what the numbers mean, in words ---------------------------------
+    def status_text(self):
+        g = self.game
+        side, yard = g.side_and_yard
+        place = "50" if yard == 50 else f"{TEAMS[side]} {yard}"
+        need = "goal" if g.to_go is None else f"{g.to_go} to go"
+        way = "right" if g.team == 0 else "left"
+        return (f"{TEAMS[g.team]} ball, running {way}. "
+                f"{ORDINALS[g.down - 1]} and {need}, on the {place}.")
+
+    def score_text(self):
+        g = self.game
+        return (f"Home {g.scores[0]}, Visitor {g.scores[1]}. "
+                f"Quarter {g.quarter}, {g.clock:.1f} minutes left.")
+
+    def handle_events(self):
+        texts, sound, wait = [], None, 0.0
+        for event in self.game.events:
+            kind = event[0]
+            if kind == "step":
+                self.play("step")
+            elif kind == "sideline":
+                self.play("sideline")
+            elif kind == "no kick":
+                texts.append("You can kick only on fourth down.")
+            elif kind == "tackle":
+                _, side, gain, result = event
+                sound, wait, self.blink = "whistle", 0.4, 3.0
+                yards = "No gain" if gain == 0 else (
+                    f"Gain of {gain}")
+                texts.append(f"Tackled {side}. {yards}.")
+                if result == "first down":
+                    texts.append("First down!")
+                elif result == "turnover":
+                    sound, wait = "double_whistle", 0.9
+                    texts.append(f"{TEAMS[self.game.team]} takes over.")
+            elif kind in ("touchdown", "field goal"):
+                sound, wait = "charge", 1.35
+                texts.append(f"{kind.capitalize()}, {TEAMS[event[1]]}!")
+            elif kind == "punt":
+                self.play("kick")
+                self.effects.queue(self.sounds["double_whistle"])
+                wait = 1.2
+                texts.append(f"Punt, {event[1]} yards. "
+                             f"{TEAMS[self.game.team]} ball.")
+            elif kind == "quarter over":
+                texts.append(f"End of quarter {event[1]}.")
+            elif kind == "game over":
+                home, visitor = self.game.scores
+                winner = ("Tie game" if home == visitor else
+                          f"{TEAMS[visitor > home]} wins")
+                texts.append(f"Game over. {winner}. Home {home}, Visitor "
+                             f"{visitor}. Press Enter for the menu.")
+        self.game.events.clear()
+        if sound:
+            self.play(sound)
+        if texts:
+            self.say_later(wait, " ".join(texts))
+
+    # ---- keys ------------------------------------------------------------
+    def key(self, key, shift=False):
+        if key == pygame.K_r:
+            self.say(self.message)
+        elif self.page == "game":
+            self.game_key(key, shift)
+        else:
+            self.menu_key(key)
+
+    def to_menu(self):
+        self.page, self.choice, self.game = "menu", 0, None
+        pygame.mixer.stop()
+        self.say("Main menu. " + MENU[0])
+
+    def learn_items(self):
+        items = [(f"Tackler {d} yard{'s' * (d > 1)} in front", self.beeps[d])
+                 for d in range(1, COLUMNS)]
+        names = (("Your step", "step"), ("Sideline", "sideline"),
+                 ("Listened to a row and it is clear", "clear"),
+                 ("Tackled", "whistle"),
+                 ("Lost the ball", "double_whistle"),
+                 ("Kick", "kick"),
+                 ("Touchdown or field goal", "charge"))
+        return items + [(text, self.sounds[n]) for text, n in names]
+
+    def page_items(self):
+        if self.page == "menu":
+            return MENU
+        if self.page == "help":
+            return HELP
+        return [text for text, _ in self.learn_items()]
+
+    def menu_key(self, key):
+        items = self.page_items()
+        if key == pygame.K_ESCAPE:
+            if self.page == "menu":
+                self.running = False
+            else:
+                self.to_menu()
+        elif key in (pygame.K_UP, pygame.K_DOWN):
+            step = 1 if key == pygame.K_DOWN else -1
+            self.choice = (self.choice + step) % len(items)
+            self.say(items[self.choice])
+        elif key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+            if self.page == "learn":
+                self.effects.play(self.learn_items()[self.choice][1])
+            elif self.page == "menu":
+                self.choose()
+
+    def choose(self):
+        if self.choice < 3:
+            self.start(LEVEL_FOR_MENU[self.choice])
+        elif self.choice == 3:
+            self.page, self.choice = "learn", 0
+            self.say("Learn the sounds. Up and Down Arrow to move, Enter to "
+                     "play, Escape for the menu. " + self.page_items()[0])
+        elif self.choice == 4:
+            self.page, self.choice = "help", 0
+            self.say("How to play. Down Arrow for the next part, Escape for "
+                     "the menu. " + HELP[0])
+        else:
+            self.running = False
+
+    def start(self, level):
+        self.game = Game(level)
+        self.page, self.panel, self.paused = "game", "status", False
+        self.last_front = None
+        self.say(f"{level}. " + self.status_text())
+
+    def pause(self, paused):
+        if self.paused != paused:
+            self.paused = paused
+            self.say("Paused. Press P to go on." if paused else "Go.")
+
+    def game_key(self, key, shift):
+        g = self.game
+        if key == pygame.K_ESCAPE:
+            self.to_menu()
+        elif g.state == OVER and key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            self.to_menu()
+        elif key == pygame.K_p:
+            if g.state != OVER:
+                self.pause(not self.paused)
+        elif key == pygame.K_F2:
+            self.hear_sides = not self.hear_sides
+            self.say("Side rows " + ("on." if self.hear_sides else "off."))
+        elif self.paused:
+            return
+        elif key in (pygame.K_s, pygame.K_c):
+            if g.state == LIVE:
+                return
+            g.set_up()
+            self.blink = 0.0
+            self.last_front = None
+            self.panel = "status" if key == pygame.K_s else "score"
+            self.say(self.status_text() if self.panel == "status"
+                     else self.score_text())
+        elif key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT,
+                     pygame.K_RIGHT, pygame.K_k):
+            if g.state == DEAD:
+                self.say("Press S for status or C for score to set up the "
+                         "next play.")
+                return
+            if g.state == OVER:
+                return
+            if key in (pygame.K_UP, pygame.K_DOWN):
+                direction = -1 if key == pygame.K_UP else 1
+                if shift:
+                    self.listen(direction)
+                else:
+                    g.dodge(direction)
+            elif key == pygame.K_k:
+                g.kick()
+            elif (key == pygame.K_RIGHT) == (g.team == 0):
+                g.forward()
+            else:                       # the original could not run backward
+                self.play("sideline")
+            self.handle_events()
+
+    # ---- time ------------------------------------------------------------
+    def update(self, seconds):
+        for item in list(self.pending):
+            item[0] -= seconds
+            if item[0] <= 0 and item in self.pending:
+                self.say(item[1])
+        self.blink = max(0.0, self.blink - seconds)
+        if self.page != "game" or self.paused:
+            return
+        self.game.update(seconds)
+        self.handle_events()
+        if self.game.state in (READY, LIVE):
+            self.update_radar(seconds)
+
+    # ---- picture ---------------------------------------------------------
+    def text(self, text, x, y, color=INK, font=None, center=False):
+        image = (font or self.font).render(text, True, color)
+        self.screen.blit(image, (x - image.get_width() // 2 * center, y))
+
+    def digits(self, text, x, y, size=26):
+        """Seven-segment numbers. A dot lights the decimal point."""
+        s = size
+        spots = {"a": (3, 0, s, 5), "g": (3, s, s, 5), "d": (3, 2 * s, s, 5),
+                 "f": (0, 4, 5, s - 5), "e": (0, s + 4, 5, s - 5),
+                 "b": (s + 1, 4, 5, s - 5), "c": (s + 1, s + 4, 5, s - 5)}
+        for char in text:
+            if char == ".":
+                pygame.draw.rect(self.screen, BRIGHT, (x - 9, y + 2 * s, 5, 5))
+                continue
+            for name, (dx, dy, w, h) in spots.items():
+                lit = name in SEGMENTS.get(char, "")
+                pygame.draw.rect(self.screen, BRIGHT if lit else UNLIT,
+                                 (x + dx, y + dy, w, h))
+            x += s + 18
+
+    def draw_board(self):
+        g = self.game
+        pygame.draw.rect(self.screen, SCREEN, (120, 70, 760, 100),
+                         border_radius=8)
+        if self.panel == "status":
+            labels = ("DOWN", "FIELD POSITION", "YARDS TO GO")
+            side, yard = g.side_and_yard
+            values = (str(g.down), f"{yard:2}",
+                      "  " if g.to_go is None else f"{g.to_go:2}")
+            # The arrow shows which side of the 50 the ball is on.
+            if yard != 50:
+                x, d = (440, -1) if side == 0 else (560, 1)
+                pygame.draw.polygon(self.screen, BRIGHT, (
+                    (x, 108), (x, 132), (x + 16 * d, 120)))
+        else:
+            labels = ("HOME", "TIME REMAINING", "VISITOR")
+            values = (f"{g.scores[0]:2}", f"{g.clock:4.1f}",
+                      f"{g.scores[1]:2}")
+        for label, value, x in zip(labels, values, (210, 500, 790)):
+            self.text(label, x, 42, WHITE, self.small, True)
+            count = len(value.replace(".", ""))
+            self.digits(value, x - count * 22 + 6, 92)
+
+    def draw_field(self):
+        g = self.game
+        left, top, cell_w, cell_h = 95, 215, 90, 62
+        pygame.draw.rect(self.screen, SCREEN, (
+            left - 10, top - 10, COLUMNS * cell_w + 20, LANES * cell_h + 20),
+            border_radius=8)
+        for c in range(COLUMNS + 1):
+            x = left + c * cell_w
+            pygame.draw.line(self.screen, LINE, (x, top),
+                             (x, top + LANES * cell_h), 2)
+
+        def light(lane, column, color, height):
+            if g.team == 1:
+                column = COLUMNS - 1 - column
+            pygame.draw.rect(self.screen, color, (
+                left + column * cell_w + 20,
+                top + lane * cell_h + (cell_h - height) // 2, 50, height),
+                border_radius=3)
+        for lane in range(LANES):
+            for column in range(COLUMNS):
+                light(lane, column, UNLIT, 10)
+        for i, (lane, column) in enumerate(g.tacklers):
+            if i == g.tackled_by and int(self.blink * 4) % 2:
+                continue
+            light(lane, column, DIM, 10)
+        light(g.lane, g.column, BRIGHT, 18)
+
+    def draw_list(self):
+        items = self.page_items()
+        if self.page == "help":
+            shown = [(True, line) for line in self.wrap(items[self.choice])]
+        else:
+            shown = [(i == self.choice, t) for i, t in enumerate(items)]
+        for i, (chosen, line) in enumerate(shown):
+            y = 50 + i * 27
+            if chosen and self.page != "help":
+                pygame.draw.rect(self.screen, SCREEN, (80, y - 4, 840, 27))
+            self.text(line, 95, y, WHITE)
+
+    def wrap(self, text, width=820):
+        lines, line = [], ""
+        for word in text.split():
+            trial = f"{line} {word}".strip()
+            if self.font.size(trial)[0] > width:
+                lines.append(line)
+                trial = word
+            line = trial
+        return lines + [line]
+
+    def draw(self):
+        self.screen.fill(CASE)
+        pygame.draw.rect(self.screen, PANEL, (40, 25, 920, 435),
+                         border_radius=18)
+        if self.page == "game":
+            self.draw_board()
+            self.draw_field()
+            g = self.game
+            way = "HOME runs right" if g.team == 0 else "VISITOR runs left"
+            self.text("PAUSED" if self.paused else way, 500, 425, WHITE,
+                      self.small, True)
+            self.text("Arrows: move   S: status   C: score   K: kick   "
+                      "P: pause   Esc: menu", 500, 585, INK, self.small, True)
+        else:
+            self.draw_list()
+            self.text("Up and Down: move   Enter: choose   Esc: back",
+                      500, 585, INK, self.small, True)
+        if self.page != "help":
+            for i, line in enumerate(self.wrap(self.message, 900)[:4]):
+                self.text(line, 50, 475 + i * 26)
+        pygame.display.flip()
+
+    def run(self):
+        clock = pygame.time.Clock()
+        while self.running:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    self.running = False
+                elif event.type == pygame.KEYDOWN:
+                    self.key(event.key, bool(event.mod & pygame.KMOD_SHIFT))
+                elif event.type == pygame.WINDOWFOCUSLOST:
+                    if self.game and self.game.state == LIVE:
+                        self.pause(True)
+            self.update(min(clock.tick(60) / 1000, 0.1))
+            self.draw()
+        pygame.quit()
+
+
+def self_test(path):
+    """Write a report proving that a packaged copy has all it needs.
+
+    Makes no sound and speaks nothing. Run: LEDFootball --self-test FILE
+    """
+    lines = []
+
+    def check(name, action):
+        try:
+            lines.append(f"ok {name}: {action()}")
+        except Exception as error:
+            lines.append(f"FAILED {name}: {error!r}")
+
+    def check_app():
+        app = App(speak=lambda text, interrupt=True: None)
+        app.draw()
+        app.start("Pro 1")
+        app.draw()
+        return f"{len(app.sounds) + len(app.beeps)} sounds"
+
+    check("game", check_app)
+    check("sound device", lambda: pygame.mixer.get_init() or 1 / 0)
+    try:
+        import accessible_output2
+        from accessible_output2 import outputs
+        for name in ("nvda", "jaws", "sapi5"):
+            check(name, getattr(outputs, name).output_class)
+        check("speaking through", lambda: type(
+            outputs.auto.Auto().get_first_available_output()).__name__)
+        for dll in ("nvdaControllerClient64.dll",):
+            check(dll, lambda: accessible_output2.load_library(dll))
+    except Exception as error:
+        lines.append(f"FAILED speech: {error!r}")
+    with open(path, "w", encoding="utf-8") as report:
+        report.write("\n".join(lines) + "\n")
+    pygame.quit()
+    return any(line.startswith("FAILED") for line in lines)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
+        sys.exit(self_test(sys.argv[2]))
+    App().run()

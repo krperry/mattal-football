@@ -1,0 +1,97 @@
+import os
+import random
+import sys
+from pathlib import Path
+
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+sys.path.insert(0, str(Path(__file__).parent.parent))
+import pygame
+import pytest
+
+from game import DEAD, LIVE, READY
+from main import App
+
+
+@pytest.fixture
+def app():
+    spoken = []
+    a = App(speak=lambda text, interrupt=True: spoken.append(text))
+    a.spoken = spoken
+    a.key(pygame.K_RETURN)
+    return a
+
+
+def test_home_runs_right_and_visitor_runs_left(app):
+    g = app.game
+    g.tacklers = []
+    app.key(pygame.K_LEFT)
+    assert g.ball == 20 and g.state == READY
+    app.key(pygame.K_RIGHT)
+    assert g.ball == 21
+    g.team = 1
+    app.key(pygame.K_LEFT)
+    assert g.ball == 22
+    app.key(pygame.K_UP)
+    assert g.lane == 0
+
+
+def test_shift_listens_without_moving(app):
+    app.key(pygame.K_UP, shift=True)
+    assert app.game.lane == 1 and app.game.state == READY
+
+
+def test_radar_beeps_only_with_someone_in_front(app):
+    heard = []
+    app.beep = lambda ch, distance, offset, level: heard.append(distance)
+    app.game.tacklers = [[1, 3]]
+    app.update(0.02)
+    assert heard == [3]
+    app.game.tacklers = [[0, 1]]
+    for _ in range(100):
+        app.update(0.02)
+    assert heard == [3]
+
+
+def test_visitor_hears_row_above_in_right_ear(app):
+    assert app.lane_volume(-1, 1.0) == (1.0, 0.0)
+    app.game.team = 1
+    assert app.lane_volume(-1, 1.0) == (0.0, 1.0)
+
+
+def test_touchdown_plays_charge_then_speaks(app):
+    played = []
+    app.play = played.append
+    app.game.tacklers, app.game.ball = [], 99
+    app.key(pygame.K_RIGHT)
+    assert played[-1] == "charge" and "Touchdown" not in app.spoken[-1]
+    for _ in range(90):
+        app.update(0.02)
+    assert app.spoken[-1] == "Touchdown, Home!"
+    assert app.game.state == DEAD
+    app.key(pygame.K_c)
+    assert "Home 7, Visitor 0" in app.spoken[-1]
+
+
+def test_pause_stops_the_defense(app):
+    app.key(pygame.K_UP)
+    assert app.game.state == LIVE
+    app.key(pygame.K_p)
+    before = [list(t) for t in app.game.tacklers]
+    for _ in range(100):
+        app.update(0.1)
+    assert app.game.tacklers == before
+
+
+def test_mashing_keys_on_every_page_never_crashes(app):
+    keys = [pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT,
+            pygame.K_s, pygame.K_c, pygame.K_k, pygame.K_p, pygame.K_r,
+            pygame.K_F2, pygame.K_RETURN]
+    r = random.Random(3)
+    for i in range(6000):
+        app.key(pygame.K_ESCAPE if i % 900 == 899 else r.choice(keys),
+                r.random() < 0.2)
+        app.running = True
+        app.update(0.1)
+        if i % 20 == 0:
+            app.draw()

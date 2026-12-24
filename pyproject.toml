@@ -1,0 +1,19 @@
+[project]
+name = "mattal-football"
+version = "1.0.0"
+description = "Accessible 1977-style LED football game"
+requires-python = ">=3.10"
+dependencies = [
+    "accessible-output2",
+    "numpy",
+    "pygame-ce",
+]
+
+[dependency-groups]
+build = [
+    "pyinstaller>=6.22.3",
+]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
