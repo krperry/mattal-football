@@ -29,7 +29,7 @@ hear it again, or back on. The setting is remembered.
 - A soft tick is the game clock running. A longer beep means you have made
   the first down.
 
-"Learn the sounds" in the menu plays every sound with its name.
+"Learn the sounds" in the Help menu plays every sound with its name.
 
 ## Keys
 
@@ -50,26 +50,25 @@ hear it again, or back on. The setting is remembered.
 Many laptops need Fn for the F keys, so the letters do the same jobs. You can
 also click the menu and the keys drawn on the handheld.
 
-## Choosing a game
+## The menu
 
-Pro 1 is the regular speed and Pro 2 is 50 percent faster. The menu has each
-one twice:
+- **Pro 1:** regular speed
+- **Pro 2:** 50 percent faster
+- **Settings:** the opening announcement and the sounds for blind players.
+  Both start on, and the game remembers your choices.
+- **Help:** learn the sounds, how to play, and about, which gives the version
 
-- **With sound indicators**, for blind and visually impaired players: beeps
-  for the tacklers, extra sounds and speech.
-- **Without them**, for players who can see the field: only the clock tick,
-  whistles, first down beep and touchdown tune. There is no speech, except
-  that F1 help still goes to a screen reader if one is running.
-
-Practice has a slow defense and sound indicators. The menus always speak. The
-score and what to press next always show under the handheld.
+Players who can see the field can turn off the sounds for blind players. A
+game then has only the clock tick, whistles, first down beep and touchdown
+tune. There is no speech, unless a screen reader is running, which still reads
+the menus and help. The score and what to press next always show under the
+handheld.
 
 ## How to get past the line
 
 Three tacklers start in a wall across all three rows, so running straight
 ahead gains only 2 yards. Move up and down first to pull the wall apart, then
-run through a row that goes silent. Start with Practice: the original speed
-is hard to play by ear.
+run through a row that goes silent.
 
 ## Rules from the original manual
 
@@ -79,8 +78,7 @@ is hard to play by ear.
 - Four quarters of 15 game minutes, each 2 1/2 real minutes. The clock runs
   only during a play.
 - A kick goes 1 to 65 yards. The computer decides punt or field goal.
-- Pro 2 defense is 50 percent faster than Pro 1. Practice is an addition
-  with a much slower defense.
+- Pro 2 defense is 50 percent faster than Pro 1.
 - Two players take turns on offense. The computer plays defense.
 
 Manual: <https://archive.org/details/manuals-handheld-games-Mattel-Football>
@@ -98,7 +96,7 @@ Manual: <https://archive.org/details/manuals-handheld-games-Mattel-Football>
 - **Running backward:** the designers' prototype and the manual have only
   forward and sideways moves. We added it because players remember it.
 - **Our own:** the tackler beeps, step, tick, first down, kick and sideline
-  sounds, and the Practice level.
+  sounds.
 
 ## Build the Windows installer
 

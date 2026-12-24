@@ -11,18 +11,18 @@ import sounds
 from game import COLUMNS, DEAD, LANES, LIVE, OVER, READY, TEAMS, Game
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
-VERSION = "1.5.1"                # keep the same as pyproject.toml
+NAME = "LED Football"
+VERSION = "1.6.0"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
-# Menu line: level, and whether the sound indicators are on.
-GAMES = {
-    "Practice, slow defense, with sound indicators": ("Practice", True),
-    "Pro 1, regular speed": ("Pro 1", False),
-    "Pro 2, 50 percent faster": ("Pro 2", False),
-    "Pro 1, regular speed, with sound indicators": ("Pro 1", True),
-    "Pro 2, 50 percent faster, with sound indicators": ("Pro 2", True)}
-ANNOUNCER, LEARN, HOW, QUIT = (
-    "Opening announcement", "Learn the sounds", "How to play", "Quit")
-MENU = [*GAMES, ANNOUNCER, LEARN, HOW, QUIT]
+GAMES = {"Pro 1, regular speed": "Pro 1", "Pro 2, 50 percent faster": "Pro 2"}
+ANNOUNCER, BLIND_SOUNDS = "Opening announcement", "Sounds for blind players"
+# Each menu page and its lines. A line named after a page opens that page.
+PAGES = {
+    "Main menu": [*GAMES, "Settings", "Help"],
+    "Settings": [ANNOUNCER, BLIND_SOUNDS],
+    "Help": ["Learn the sounds", "How to play", "About"]}
+PARENTS = {line: page for page, lines in PAGES.items() for line in lines}
+READING = ("How to play", "About")       # pages of text, one part at a time
 NEXT_PLAY = "Press S for the next play, or C for the score."
 
 # Keys that screen reader users press for the screen reader, not the game.
@@ -44,9 +44,6 @@ SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / "LED Football" \
     / "settings.json"
 
 HELP = [
-    "Choose a game with sound indicators to play by ear. It has beeps and "
-    "speech. The games without them have only game sounds, for players who "
-    "can see the field.",
     "Hear the field from the runner's position. A beep means a tackler is in "
     "your row, in front of you. High and fast means he is right next to you. "
     "Deep and slow means he is far away. Silence means nobody is in front.",
@@ -68,10 +65,20 @@ HELP = [
     "beside you on or off. Escape goes back to the menu.",
     "F1 or H tells you what to do now. Press it again for the full help in "
     "your web browser.",
-    "F4 or A turns the opening announcement off and on.",
+    "Settings, in the main menu, has two choices. One is the opening "
+    "announcement, which F4 or A also turns on and off. The other is the "
+    "sounds for blind players. When those are off, a game has only game "
+    "sounds, for players who can see the field.",
     "Two players take turns. One plays Home and the other plays Visitor. The "
     "computer always plays defense. Alone, you can play both teams.",
 ]
+
+
+ABOUT = [
+    f"{NAME}, version {VERSION}. An accessible version of the handheld "
+    "football game that Mattel Electronics made in 1977. This is a fan-made "
+    "game and is not connected with Mattel. The source code is at "
+    "github.com/krperry/mattal-football."]
 
 
 def make_speaker():
@@ -118,7 +125,7 @@ class App:
         self.window = pygame.display.set_mode(
             (height * WIDTH // HEIGHT, height), pygame.RESIZABLE)
         self.screen = pygame.Surface((WIDTH, HEIGHT))
-        pygame.display.set_caption("LED Football")
+        pygame.display.set_caption(NAME)
         pygame.key.set_repeat()          # one press is one yard
         self.picture = Picture()
         self.pressed = [0.0, None]       # key to light up, and how long
@@ -136,11 +143,11 @@ class App:
             pygame.mixer.Channel(i) for i in range(4))
 
         self.game = None
-        self.page = "menu"               # menu, learn, help or game
+        self.page = "Main menu"          # a menu page, or "game"
         self.choice = 0
         self.paused = False
         self.hear_sides = False
-        self.indicators = True           # set by the game that is chosen
+        self.indicators = load_setting("blind_sounds")
         self.announce = load_setting("announcement")
         self.panel = "status"
         self.message = ""
@@ -162,8 +169,8 @@ class App:
             self.greet(1.0)              # after the window title
 
     def greet(self, wait):
-        self.say_later(wait, "LED Football. Use Up and Down Arrow, then "
-                       "Enter. " + MENU[0])
+        self.say_later(wait, f"{NAME}. Use Up and Down Arrow, then Enter. "
+                       + self.page_items()[0])
 
     def stop_welcome(self):
         self.welcoming = False
@@ -182,28 +189,32 @@ class App:
     def say(self, text, always=False, reader=False):
         """Show a message, and speak it if this player wants speech.
 
-        The menus always speak. A game without sound indicators is silent,
-        but its help (reader=True) goes to a screen reader if one is running.
+        With the sounds for blind players off, a game is silent. Menus and
+        help (reader=True) still go to a screen reader if one is running.
         """
         self.pending.clear()
         self.message = text
         self.speak(text, always, reader)
 
     def speak(self, text, always=False, reader=False):
-        if (self.page != "game" or self.indicators or always
+        reader = reader or self.page != "game"
+        if (self.indicators or always
                 or (reader and self.reader_running())):
             self.speaker(text, interrupt=True)
 
-    def announcer_text(self):
-        return f"{ANNOUNCER}: " + ("on" if self.announce else "off")
+    def setting_text(self, name):
+        on = self.announce if name == ANNOUNCER else self.indicators
+        return f"{name}: " + ("on" if on else "off")
 
-    def save(self):
-        save_settings(announcement=self.announce)
-
-    def toggle_announcement(self):
-        self.announce = not self.announce
-        self.save()
-        self.say(self.announcer_text(), always=True)
+    def toggle(self, name):
+        """Flip a setting, save it, and always say the result."""
+        if name == ANNOUNCER:
+            self.announce = not self.announce
+        else:
+            self.indicators = not self.indicators
+        save_settings(announcement=self.announce,
+                      blind_sounds=self.indicators)
+        self.say(self.setting_text(name), always=True)
 
     def say_later(self, seconds, text):
         self.pending.append([seconds, text])
@@ -342,8 +353,13 @@ class App:
         """One sentence or two about what the player can do right now."""
         g = self.game
         if self.page != "game":
+            leave = ("closes the game" if self.page == "Main menu"
+                     else "goes back")
+            if self.page in READING:
+                return ("Press Up or Down Arrow to read the other parts. "
+                        f"Escape {leave}.")
             return ("Press Up or Down Arrow to choose, then Enter. Or click "
-                    "with the mouse. Escape goes back.")
+                    f"with the mouse. Escape {leave}.")
         if g.state == OVER:
             return "The game is over. Press Enter for the menu."
         if g.state == DEAD:
@@ -377,7 +393,12 @@ class App:
     def score_line(self):
         g = self.game
         if g is None:
-            return f"LED Football {VERSION}"
+            if self.page == "Main menu":
+                return NAME
+            count = len(self.page_items())
+            if self.page in READING and count > 1:
+                return f"{self.page}, part {self.choice + 1} of {count}"
+            return self.page
         need = "goal" if g.to_go is None else g.to_go
         return (f"Home {g.scores[0]}   Visitor {g.scores[1]}   "
                 f"Quarter {g.quarter}   {g.clock:.1f} left   "
@@ -389,8 +410,8 @@ class App:
             self.tip = ""
             if webbrowser.open((ASSETS / "help.html").as_uri()):
                 return
-            self.say("Could not open the web browser. Choose How to play in "
-                     "the menu.", reader=True)
+            self.say("Could not open the web browser. Choose Help in the "
+                     "main menu.", reader=True)
             return
         if self.game and self.game.state == LIVE:
             self.paused = True
@@ -423,7 +444,7 @@ class App:
         if key != pygame.K_F1:
             self.tip = ""
         if key == pygame.K_F4:
-            self.toggle_announcement()
+            self.toggle(ANNOUNCER)
         elif key == pygame.K_F1:
             self.show_help()
             return
@@ -444,7 +465,7 @@ class App:
         if self.tip:
             self.tip = ""
             return
-        if self.page in ("menu", "learn"):
+        if self.page != "game" and self.page not in READING:
             row = self.picture.item_at(x, y, len(self.page_items()))
             if row is not None:
                 self.choice = row
@@ -457,9 +478,18 @@ class App:
                 self.key(pygame.key.key_code(name))
 
     def to_menu(self):
-        self.page, self.choice, self.game = "menu", 0, None
+        self.game = None
         pygame.mixer.stop()
-        self.say("Main menu. " + MENU[0])
+        self.open_page("Main menu")
+
+    def open_page(self, page, line=None):
+        """Show a menu page, starting on the given line or the first."""
+        self.page = page
+        self.choice = PAGES[page].index(line) if line else 0
+        how = {"Learn the sounds": " Press Enter to hear each one.",
+               "How to play": " Press Down Arrow for the next part.",
+               }.get(page, "")
+        self.say(f"{page}.{how} {self.page_items()[self.choice]}")
 
     def learn_items(self):
         items = [(f"Tackler {d} yard{'s' * (d > 1)} in front", self.beeps[d])
@@ -475,50 +505,42 @@ class App:
         return items + [(text, self.sounds[n]) for text, n in names]
 
     def page_items(self):
-        if self.page == "menu":
-            return [self.announcer_text() if item == ANNOUNCER else item
-                    for item in MENU]
-        if self.page == "help":
+        if self.page == "How to play":
             return HELP
-        return [text for text, _ in self.learn_items()]
+        if self.page == "About":
+            return ABOUT
+        if self.page == "Learn the sounds":
+            return [text for text, _ in self.learn_items()]
+        return [self.setting_text(line) if self.page == "Settings" else line
+                for line in PAGES[self.page]]
 
     def menu_key(self, key):
         items = self.page_items()
         if key == pygame.K_ESCAPE:
-            if self.page == "menu":
+            if self.page == "Main menu":
                 self.running = False
             else:
-                self.to_menu()
+                self.open_page(PARENTS[self.page], self.page)
         elif key in (pygame.K_UP, pygame.K_DOWN):
             step = 1 if key == pygame.K_DOWN else -1
             self.choice = (self.choice + step) % len(items)
             self.say(items[self.choice])
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
-            if self.page == "learn":
+            if self.page == "Learn the sounds":
                 self.effects.play(self.learn_items()[self.choice][1])
-            elif self.page == "menu":
-                self.choose()
+            elif self.page in PAGES:
+                self.choose(PAGES[self.page][self.choice])
 
-    def choose(self):
-        item = MENU[self.choice]
-        if item in GAMES:
-            self.start(*GAMES[item])
-        elif item == ANNOUNCER:
-            self.toggle_announcement()
-        elif item == LEARN:
-            self.page, self.choice = "learn", 0
-            self.say("Learn the sounds. Up and Down Arrow to move, Enter to "
-                     "play, Escape for the menu. " + self.page_items()[0])
-        elif item == HOW:
-            self.page, self.choice = "help", 0
-            self.say("How to play. Down Arrow for the next part, Escape for "
-                     "the menu. " + HELP[0])
+    def choose(self, line):
+        if line in GAMES:
+            self.start(GAMES[line])
+        elif self.page == "Settings":
+            self.toggle(line)
         else:
-            self.running = False
+            self.open_page(line)
 
-    def start(self, level, indicators):
+    def start(self, level):
         self.game = Game(level)
-        self.indicators = indicators
         self.page, self.panel, self.paused = "game", "status", False
         self.last_front = None
         self.say(f"{level}. " + self.status_text())
@@ -614,12 +636,13 @@ class App:
             hint = "P: pause   F1 or H: help   Esc: menu"
         else:
             self.picture.draw_list(self.screen, self.page_items(),
-                                   self.choice, self.page == "help")
+                                   self.choice, self.page in READING)
             hint = ("Up and Down: move   Enter: choose   F1 or H: help   "
-                    "Esc: back")
+                    + ("Esc: quit" if self.page == "Main menu"
+                       else "Esc: back"))
         if self.tip:
             self.picture.draw_tip(self.screen, self.tip)
-        words = "" if self.page == "help" else self.message
+        words = "" if self.page in READING else self.message
         self.picture.draw_caption(self.screen, self.score_line(), words,
                                   self.prompt(), hint)
         area = self.picture_area()
@@ -665,7 +688,7 @@ def self_test(path):
     def check_app():
         app = App(speak=lambda text, interrupt=True: None)
         app.draw()
-        app.start("Pro 1", True)
+        app.start("Pro 1")
         app.draw()
         return f"{len(app.sounds) + len(app.beeps)} sounds"
 

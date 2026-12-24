@@ -123,31 +123,69 @@ def test_mouse_presses_the_drawn_keys(app):
 
 
 def test_every_list_fits_on_the_card(app):
-    for page in ("menu", "learn"):
+    for page in (*main.PAGES, "Learn the sounds"):
         app.page = page
         assert 36 + len(app.page_items()) * ROW <= CARD.h
 
 
-def choose(app, level, indicators):
-    app.key(pygame.K_ESCAPE)
-    lines = [m for m, g in main.GAMES.items() if g == (level, indicators)]
-    app.choice = main.MENU.index(lines[0])
+def open_line(app, *lines):
+    """Go back to the main menu, then choose each line in turn."""
+    while app.page != "Main menu":
+        app.key(pygame.K_ESCAPE)
+    for line in lines:
+        app.choice = main.PAGES[app.page].index(line)
+        app.key(pygame.K_RETURN)
+
+
+def test_main_menu_has_only_four_lines(app):
+    open_line(app)
+    assert app.page_items() == ["Pro 1, regular speed",
+                                "Pro 2, 50 percent faster",
+                                "Settings", "Help"]
+    for line, level in main.GAMES.items():
+        open_line(app, line)
+        assert app.game.level == level
+
+
+def test_both_settings_start_on_and_are_remembered(app):
+    open_line(app, "Settings")
+    assert app.page_items() == ["Opening announcement: on",
+                                "Sounds for blind players: on"]
     app.key(pygame.K_RETURN)
+    app.key(pygame.K_DOWN)
+    app.key(pygame.K_RETURN)
+    assert app.spoken[-1] == "Sounds for blind players: off"
+    again = App(speak=lambda text, interrupt=True: None)
+    assert (again.announce, again.indicators) == (False, False)
+    app.key(pygame.K_RETURN)
+    again = App(speak=lambda text, interrupt=True: None)
+    assert (again.announce, again.indicators) == (False, True)
 
 
-def test_every_speed_can_be_played_by_ear_or_by_eye(app):
-    assert set(main.GAMES.values()) == {
-        ("Practice", True), ("Pro 1", False), ("Pro 2", False),
-        ("Pro 1", True), ("Pro 2", True)}
-    for level, indicators in main.GAMES.values():
-        choose(app, level, indicators)
-        assert (app.game.level, app.indicators) == (level, indicators)
+def test_help_pages_and_the_way_back(app):
+    open_line(app, "Help")
+    assert app.page_items() == ["Learn the sounds", "How to play", "About"]
+    for page in app.page_items():
+        open_line(app, "Help", page)
+        assert app.page == page and app.spoken[-1].startswith(page)
+        app.key(pygame.K_ESCAPE)
+        assert app.page == "Help" and app.spoken[-1].endswith(page)
+    app.key(pygame.K_ESCAPE)
+    assert app.page == "Main menu" and app.spoken[-1].endswith("Help")
+    app.key(pygame.K_ESCAPE)
+    assert not app.running
+
+
+def test_about_gives_the_name_and_version(app):
+    open_line(app, "Help", "About")
+    assert f"LED Football, version {main.VERSION}" in app.spoken[-1]
 
 
 def test_game_without_indicators_has_only_game_sounds(app):
     app.key(pygame.K_ESCAPE)
-    count, beeps, played = len(app.spoken), [], []
-    choose(app, "Pro 1", False)
+    beeps, played = [], []
+    app.indicators = False
+    open_line(app, "Pro 1, regular speed")
     count = len(app.spoken)
     app.beep = lambda *a: beeps.append(a)
     app.effects = type("Channel", (), {
@@ -163,7 +201,7 @@ def test_game_without_indicators_has_only_game_sounds(app):
     assert "Touchdown, Home!" in app.message     # still shown on screen
     assert len(app.spoken) == count
     app.key(pygame.K_ESCAPE)
-    assert len(app.spoken) == count + 1          # menus speak
+    assert len(app.spoken) == count + 1          # to a screen reader
 
 
 def test_damaged_settings_turn_the_announcer_on(app):
@@ -171,14 +209,6 @@ def test_damaged_settings_turn_the_announcer_on(app):
     for text in ("", "[]", "{}"):
         main.SETTINGS.write_text(text)
         assert main.load_setting("announcement")
-
-
-def test_menu_opens_the_right_pages(app):
-    for choice, page in ((main.LEARN, "learn"), (main.HOW, "help")):
-        app.key(pygame.K_ESCAPE)
-        app.choice = main.MENU.index(choice)
-        app.key(pygame.K_RETURN)
-        assert app.page == page
 
 
 def test_f1_says_what_to_do_then_opens_the_help_page(app, monkeypatch):
@@ -217,7 +247,7 @@ def test_next_play_is_spoken_once_but_always_shown(app):
 
 
 def test_help_without_indicators_speaks_only_to_a_screen_reader(app):
-    choose(app, "Pro 1", False)
+    app.indicators = False
     count = len(app.spoken)
     app.reader_running = lambda: False
     app.key(pygame.K_F1)
@@ -233,16 +263,16 @@ def test_enter_held_from_launching_does_not_start_a_game(app):
     a.deaf = 0.6
     a.key(pygame.K_RETURN)
     run_for(a, 2)
-    assert a.page == "menu" and played == [a.welcome]
+    assert a.page == "Main menu" and played == [a.welcome]
 
 
 def test_mouse_chooses_menu_lines(app):
     app.key(pygame.K_ESCAPE)
     area = app.picture_area()
-    row = main.MENU.index(main.LEARN)
+    row = main.PAGES["Main menu"].index("Help")
     app.click((area.x + 200 * area.w // WIDTH,
                area.y + (CARD.y + 36 + row * ROW + 20) * area.h // HEIGHT))
-    assert app.page == "learn"
+    assert app.page == "Help"
 
 
 def test_shift_listens_in_front_and_behind(app):
