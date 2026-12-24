@@ -24,9 +24,10 @@ it. To turn it off or back on, choose Settings in the main menu.
 - High and fast means he is right next to you. Deep and slow means he is
   farther away.
 - Silence means nobody is in front of you.
-
 - A soft tick is the game clock running. A longer beep means you have made
   the first down.
+- A low thud means you are at the sideline or have no room to back up.
+- One whistle means you were tackled. Two mean the other team gets the ball.
 
 "Learn the sounds" in the Help menu plays every sound with its name.
 
@@ -47,17 +48,18 @@ it. To turn it off or back on, choose Settings in the main menu.
 - In the menus, Right Arrow: choose, like Enter
 - In the menus, Left Arrow: go back
 
-Many laptops need Fn for the F keys, so the letters do the same jobs. You can
-also click the menu and the keys drawn on the handheld.
+Shift with an arrow and F2 work only when the sounds for blind players are on.
+Many laptops need Fn for the F keys, so H does the same as F1. You can also
+click the menu and the keys drawn on the handheld.
 
 ## The menu
 
 - **Play:** start a game
 - **Settings:** the game remembers your choices.
-  - Speed: opens a menu with half, regular, 50 percent faster and
-    super fast. It starts on regular.
-  - Difficulty: opens a menu with easy, medium and original. It starts on
-    original.
+  - Speed: how often the tacklers move. Choose half, regular, 50 percent
+    faster or super fast. It starts on regular.
+  - Difficulty: how well the tacklers move. Choose easy, medium or original.
+    It starts on original.
   - Opening announcement: on or off. It starts on.
   - Sounds for blind players: on or off. It starts on.
 - **Help:** learn the sounds, how to play, and about, which gives the version
