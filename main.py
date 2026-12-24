@@ -12,7 +12,7 @@ from game import COLUMNS, DEAD, LANES, LIVE, OVER, READY, TEAMS, Game
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
 NAME = "LED Football"
-VERSION = "1.6.1"                # keep the same as pyproject.toml
+VERSION = "1.6.2"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
 GAMES = {"Pro 1, regular speed": "Pro 1", "Pro 2, 50 percent faster": "Pro 2"}
 ANNOUNCER, BLIND_SOUNDS = "Opening announcement", "Sounds for blind players"
