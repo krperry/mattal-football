@@ -1,5 +1,8 @@
 """Accessible 1977-style LED football. Run with: python main.py"""
+import json
+import os
 import sys
+from pathlib import Path
 
 import pygame
 
@@ -10,9 +13,14 @@ from picture import HEIGHT, KEYS, WIDTH, Picture
 ORDINALS = ("First", "Second", "Third", "Fourth")
 MENU = ["Practice, slow defense, best for learning by ear",
         "Pro 1, the original speed", "Pro 2, 50 percent faster",
-        "Learn the sounds",
+        "Guidance", "Learn the sounds",
         "How to play", "Quit"]
 LEVEL_FOR_MENU = ("Practice", "Pro 1", "Pro 2")
+
+# Sounds the 1977 unit made. The rest are guidance for playing by ear.
+ORIGINAL_SOUNDS = ("charge", "whistle", "double_whistle", "tick", "ten_yards")
+SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / "LED Football" \
+    / "settings.json"
 
 HELP = [
     "Hear the field from the runner's position. A beep means a tackler is in "
@@ -33,6 +41,9 @@ HELP = [
     "a field goal.",
     "P pauses. R repeats the last message. F2 turns the sounds for the rows "
     "beside you on or off. Escape goes back to the menu.",
+    "F3 turns guidance off and on. With guidance off, a game has no speech "
+    "and only the sounds the original made, for players who can see the "
+    "field. The menus always speak.",
     "Two players take turns. One plays Home and the other plays Visitor. The "
     "computer always plays defense. Alone, you can play both teams.",
 ]
@@ -46,6 +57,21 @@ def make_speaker():
     except Exception as error:
         print("No speech available:", error, file=sys.stderr)
         return lambda text, interrupt=True: print(text)
+
+
+def load_guidance():
+    try:
+        return bool(json.loads(SETTINGS.read_text())["guidance"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return True
+
+
+def save_guidance(on):
+    try:
+        SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+        SETTINGS.write_text(json.dumps({"guidance": on}))
+    except OSError:
+        pass                             # it still works for this session
 
 
 class App:
@@ -77,6 +103,7 @@ class App:
         self.choice = 0
         self.paused = False
         self.hear_sides = False
+        self.guidance = load_guidance()
         self.panel = "status"
         self.message = ""
         self.pending = []                # [seconds left, text]
@@ -89,16 +116,32 @@ class App:
                  + MENU[0])
 
     # ---- speech and sound ------------------------------------------------
-    def say(self, text):
+    def say(self, text, always=False):
+        """Show a message, and speak it unless a game has guidance off."""
         self.pending.clear()
         self.message = text
-        self.speaker(text, interrupt=True)
+        if self.guidance or always or self.page != "game":
+            self.speaker(text, interrupt=True)
+
+    def guidance_text(self):
+        return ("Guidance on: beeps and speech for playing by ear"
+                if self.guidance else
+                "Guidance off: original sounds only")
+
+    def toggle_guidance(self):
+        self.guidance = not self.guidance
+        save_guidance(self.guidance)
+        self.front.stop()
+        self.side.stop()
+        self.last_front = None
+        self.say(self.guidance_text(), always=True)
 
     def say_later(self, seconds, text):
         self.pending.append([seconds, text])
 
     def play(self, name):
-        self.effects.play(self.sounds[name])
+        if self.guidance or name in ORIGINAL_SOUNDS:
+            self.effects.play(self.sounds[name])
 
     def lane_volume(self, offset, level):
         """Pan the row above or below to an ear, from the runner's view.
@@ -191,8 +234,11 @@ class App:
                 sound, wait = "charge", 1.35
                 texts.append(f"{kind.capitalize()}, {TEAMS[event[1]]}!")
             elif kind == "punt":
-                self.play("kick")
-                self.effects.queue(self.sounds["double_whistle"])
+                if self.guidance:
+                    self.play("kick")
+                    self.effects.queue(self.sounds["double_whistle"])
+                else:
+                    self.play("double_whistle")
                 wait = 1.2
                 texts.append(f"Punt, {event[1]} yards. "
                              f"{TEAMS[self.game.team]} ball.")
@@ -215,7 +261,9 @@ class App:
         name = {pygame.K_LEFT: "run", pygame.K_RIGHT: "run"}.get(
             key, pygame.key.name(key))
         self.pressed = [0.15, name]
-        if key == pygame.K_r:
+        if key == pygame.K_F3:
+            self.toggle_guidance()
+        elif key == pygame.K_r:
             self.say(self.message)
         elif self.page == "game":
             self.game_key(key, shift)
@@ -255,7 +303,8 @@ class App:
 
     def page_items(self):
         if self.page == "menu":
-            return MENU
+            return [self.guidance_text() if item == "Guidance" else item
+                    for item in MENU]
         if self.page == "help":
             return HELP
         return [text for text, _ in self.learn_items()]
@@ -281,10 +330,12 @@ class App:
         if self.choice < 3:
             self.start(LEVEL_FOR_MENU[self.choice])
         elif self.choice == 3:
+            self.toggle_guidance()
+        elif self.choice == 4:
             self.page, self.choice = "learn", 0
             self.say("Learn the sounds. Up and Down Arrow to move, Enter to "
                      "play, Escape for the menu. " + self.page_items()[0])
-        elif self.choice == 4:
+        elif self.choice == 5:
             self.page, self.choice = "help", 0
             self.say("How to play. Down Arrow for the next part, Escape for "
                      "the menu. " + HELP[0])
@@ -335,7 +386,7 @@ class App:
                 return
             if key in (pygame.K_UP, pygame.K_DOWN):
                 direction = -1 if key == pygame.K_UP else 1
-                if shift:
+                if shift and self.guidance:
                     self.listen(direction)
                 else:
                     g.dodge(direction)
@@ -359,7 +410,7 @@ class App:
             return
         self.game.update(seconds)
         self.handle_events()
-        if self.game.state in (READY, LIVE):
+        if self.guidance and self.game.state in (READY, LIVE):
             self.update_radar(seconds)
 
     # ---- picture ---------------------------------------------------------
@@ -379,7 +430,7 @@ class App:
                                    self.blink, pressed)
             hint = ("PAUSED. Press P to go on." if self.paused else
                     "Arrows: move   S: status   C: score   K: kick   "
-                    "P: pause   Esc: menu")
+                    "F3: guidance   Esc: menu")
         else:
             self.picture.draw_list(self.screen, self.page_items(),
                                    self.choice, self.page == "help")

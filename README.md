@@ -37,9 +37,17 @@ Windows speech if there is none.
 - P: pause
 - R: repeat the last message
 - F2: also hear the rows beside you, one in each ear
+- F3: guidance on or off
 - Escape: menu
 
 You can also click the keys drawn on the handheld.
+
+## For players who can see the field
+
+Press F3, or use the menu, to turn guidance off. A game then has no speech
+and only the kinds of sound the original made: the clock tick, whistles,
+first down beep and touchdown tune. Messages still show on the screen. The
+menus always speak, and the setting is remembered.
 
 ## How to get past the line
 

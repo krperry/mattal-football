@@ -10,12 +10,14 @@ import pygame
 import pytest
 
 from game import DEAD, LIVE, READY
+import main
 from main import App
 from picture import CARD, HEIGHT, KEYS, WIDTH
 
 
 @pytest.fixture
-def app():
+def app(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "SETTINGS", tmp_path / "led" / "settings.json")
     spoken = []
     a = App(speak=lambda text, interrupt=True: spoken.append(text))
     a.spoken = spoken
@@ -87,7 +89,7 @@ def test_pause_stops_the_defense(app):
 def test_mashing_keys_on_every_page_never_crashes(app):
     keys = [pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT,
             pygame.K_s, pygame.K_c, pygame.K_k, pygame.K_p, pygame.K_r,
-            pygame.K_F2, pygame.K_RETURN]
+            pygame.K_F2, pygame.K_F3, pygame.K_RETURN]
     r = random.Random(3)
     for i in range(6000):
         app.key(pygame.K_ESCAPE if i % 900 == 899 else r.choice(keys),
@@ -119,3 +121,49 @@ def test_every_list_fits_on_the_card(app):
     for page in ("menu", "learn"):
         app.page = page
         assert 36 + len(app.page_items()) * 52 <= CARD.h
+
+
+def test_guidance_off_leaves_only_the_original_sounds(app):
+    app.key(pygame.K_F3)
+    assert "Guidance off" in app.spoken[-1]      # the switch always speaks
+    count, beeps, played = len(app.spoken), [], []
+    app.beep = lambda *a: beeps.append(a)
+    app.effects = type("Channel", (), {
+        "play": lambda self, sound: played.append(sound)})()
+    app.game.tacklers, app.game.ball = [[1, 3]], 98
+    app.key(pygame.K_RIGHT)
+    app.update(0.02)
+    assert beeps == [] and played == []          # no radar, no step sound
+    app.key(pygame.K_RIGHT)
+    for _ in range(100):
+        app.update(0.02)
+    assert played == [app.sounds["charge"]]
+    assert app.message == "Touchdown, Home!"     # still shown on screen
+    assert len(app.spoken) == count
+    app.key(pygame.K_ESCAPE)
+    assert len(app.spoken) == count + 1          # menus speak
+
+
+def test_guidance_setting_is_remembered(app):
+    assert main.load_guidance()
+    app.key(pygame.K_ESCAPE)
+    app.choice = 3
+    app.key(pygame.K_RETURN)
+    assert not main.load_guidance()
+    app.key(pygame.K_F3)
+    assert main.load_guidance()
+
+
+def test_damaged_settings_turn_guidance_on(app):
+    main.SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    for text in ("", "[]", "{}"):
+        main.SETTINGS.write_text(text)
+        assert main.load_guidance()
+
+
+def test_menu_opens_the_right_pages(app):
+    for choice, page in ((4, "learn"), (5, "help")):
+        app.key(pygame.K_ESCAPE)
+        app.choice = choice
+        app.key(pygame.K_RETURN)
+        assert app.page == page
