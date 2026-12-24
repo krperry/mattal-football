@@ -220,13 +220,32 @@ def test_any_key_skips_the_announcer(app):
     assert played == [] and len(spoken) == 1
 
 
+def test_control_at_startup_does_not_silence_the_game(app):
+    """JAWS users press Control to quiet JAWS as the window opens."""
+    a, spoken, played = start_app()
+    for key in main.READER_KEYS:
+        a.key(key)
+    run_for(a, 2)
+    assert played == [a.welcome]
+    a.key(pygame.K_LCTRL)                        # now it is playing: skip it
+    assert not a.welcoming
+    run_for(a, 1)
+    assert spoken[0].startswith("LED Football")
+
+
+def test_skipping_with_an_unused_key_still_speaks_the_menu(app):
+    a, spoken, played = start_app()
+    a.key(pygame.K_x)
+    run_for(a, 1)
+    assert len(spoken) == 1 and spoken[0].startswith("LED Football")
+
+
 def test_f4_turns_the_announcer_off_for_good(app):
     app.key(pygame.K_F4)
     assert "announcement off" in app.spoken[-1]
     a, spoken, played = start_app()
-    assert spoken[0].startswith("LED Football")
     run_for(a, 2)
-    assert played == []
+    assert played == [] and spoken[0].startswith("LED Football")
     assert main.load_setting("guidance")         # the other setting is kept
     a.key(pygame.K_F4)
     assert main.load_setting("announcement")

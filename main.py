@@ -18,6 +18,13 @@ MENU = ["Practice, slow defense, best for learning by ear",
         "How to play", "Quit"]
 LEVEL_FOR_MENU = ("Practice", "Pro 1", "Pro 2")
 
+# Keys that screen reader users press for the screen reader, not the game.
+CONTROL_KEYS = (pygame.K_LCTRL, pygame.K_RCTRL)
+READER_KEYS = CONTROL_KEYS + (
+    pygame.K_LSHIFT, pygame.K_RSHIFT, pygame.K_LALT, pygame.K_RALT,
+    pygame.K_LGUI, pygame.K_RGUI, pygame.K_CAPSLOCK, pygame.K_NUMLOCKCLEAR,
+    pygame.K_INSERT, pygame.K_KP0)
+
 # Sounds the 1977 unit made. The rest are guidance for playing by ear.
 ORIGINAL_SOUNDS = ("charge", "whistle", "double_whistle", "tick", "ten_yards")
 # PyInstaller unpacks our files to the folder named by sys._MEIPASS.
@@ -125,11 +132,11 @@ class App:
         self.welcome_wait = 1.5
         self.welcoming = self.announce
         if not self.welcoming:
-            self.greet()
+            self.greet(1.0)              # after the window title
 
-    def greet(self):
-        self.say("LED Football. Use Up and Down Arrow, then Enter. "
-                 + MENU[0])
+    def greet(self, wait):
+        self.say_later(wait, "LED Football. Use Up and Down Arrow, then "
+                       "Enter. " + MENU[0])
 
     def stop_welcome(self):
         self.welcoming = False
@@ -142,7 +149,7 @@ class App:
                 self.effects.play(self.welcome)
         elif not self.effects.get_busy():
             self.welcoming = False
-            self.greet()
+            self.greet(0)
 
     # ---- speech and sound ------------------------------------------------
     def say(self, text, always=False):
@@ -308,7 +315,16 @@ class App:
         name = {pygame.K_LEFT: "run", pygame.K_RIGHT: "run"}.get(
             key, pygame.key.name(key))
         self.pressed = [0.15, name]
-        self.stop_welcome()              # any key cuts the announcer off
+        if key in READER_KEYS:
+            # Control quiets the announcer, as it quiets a screen reader.
+            if (key in CONTROL_KEYS and self.welcoming
+                    and self.welcome_wait <= 0):
+                self.stop_welcome()
+                self.greet(0.5)
+            return
+        if self.welcoming:
+            self.stop_welcome()
+            self.greet(0.5)              # unless this key says something
         if key == pygame.K_F4:
             self.toggle_announcement()
         elif key == pygame.K_F1:
