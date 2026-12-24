@@ -100,9 +100,10 @@ Manual: <https://archive.org/details/manuals-handheld-games-Mattel-Football>
     pwsh -File build.ps1
 
 This compiles the game with PyInstaller, runs a self-test on the result and
-makes `dist/LEDFootballSetup-<version>.exe` with Inno Setup 6. The installer
-needs no administrator password, and players do not need Python. If Inno
-Setup is not in `C:\tools\Inno Setup 6`, change the path in `build.ps1`.
+makes `dist/LEDFootballSetup-<version>.exe` with Inno Setup 6. It then
+deletes older installers from `dist`. The installer needs no administrator
+password, and players do not need Python. If Inno Setup is not in
+`C:\tools\Inno Setup 6`, change the path in `build.ps1`.
 
 ## Files
 

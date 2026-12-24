@@ -18,4 +18,9 @@ if ($test.ExitCode) { throw "The compiled game failed its self-test" }
 
 & $iscc /Qp "/DAppVersion=$version" installer.iss
 if ($LASTEXITCODE) { throw "Inno Setup failed" }
-Get-Item "dist\LEDFootballSetup-$version.exe" | Select-Object FullName, Length
+
+# Keep only the installer just made, so an old one cannot be shared by mistake.
+$installer = Get-Item "dist\LEDFootballSetup-$version.exe"
+Get-ChildItem dist -Filter "LEDFootballSetup-*.exe" |
+    Where-Object Name -ne $installer.Name | Remove-Item
+$installer | Select-Object FullName, Length
