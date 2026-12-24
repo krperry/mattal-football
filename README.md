@@ -36,6 +36,7 @@ Windows speech if there is none.
 - K: kick, on fourth down only
 - P: pause
 - R: repeat the last message
+- F1: open the full help page in your web browser
 - F2: also hear the rows beside you, one in each ear
 - F3: guidance on or off
 - Escape: menu
@@ -98,6 +99,7 @@ Setup is not in `C:\tools\Inno Setup 6`, change the path in `build.ps1`.
 - `sounds.py`: every sound, made from square waves
 - `main.py`: keys, speech and sound playback
 - `picture.py`: draws the handheld
+- `assets/`: the help page
 - `tests/`: run with `uv run pytest`
 
 This is a fan-made game and is not connected with Mattel.

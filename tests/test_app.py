@@ -1,5 +1,6 @@
 import os
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -167,3 +168,21 @@ def test_menu_opens_the_right_pages(app):
         app.choice = choice
         app.key(pygame.K_RETURN)
         assert app.page == page
+
+
+def test_f1_opens_help_and_pauses_the_play(app, monkeypatch):
+    opened = []
+    monkeypatch.setattr(main.webbrowser, "open",
+                        lambda url: opened.append(url) or True)
+    app.key(pygame.K_UP)
+    app.key(pygame.K_F1)
+    assert app.paused and opened[0].startswith("file:///")
+    assert opened[0].endswith("assets/help.html")
+    assert (main.ASSETS / "help.html").exists()
+
+
+def test_help_page_links_all_lead_somewhere():
+    page = (main.ASSETS / "help.html").read_text(encoding="utf-8")
+    ids = set(re.findall(r'id="([^"]+)"', page))
+    links = re.findall(r'href="#([^"]+)"', page)
+    assert links and set(links) <= ids

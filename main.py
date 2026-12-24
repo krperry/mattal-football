@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import webbrowser
 from pathlib import Path
 
 import pygame
@@ -19,6 +20,8 @@ LEVEL_FOR_MENU = ("Practice", "Pro 1", "Pro 2")
 
 # Sounds the 1977 unit made. The rest are guidance for playing by ear.
 ORIGINAL_SOUNDS = ("charge", "whistle", "double_whistle", "tick", "ten_yards")
+# PyInstaller unpacks our files to the folder named by sys._MEIPASS.
+ASSETS = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "assets"
 SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / "LED Football" \
     / "settings.json"
 
@@ -41,6 +44,7 @@ HELP = [
     "a field goal.",
     "P pauses. R repeats the last message. F2 turns the sounds for the rows "
     "beside you on or off. Escape goes back to the menu.",
+    "F1 opens the full help in your web browser.",
     "F3 turns guidance off and on. With guidance off, a game has no speech "
     "and only the sounds the original made, for players who can see the "
     "field. The menus always speak.",
@@ -257,11 +261,21 @@ class App:
             self.say_later(wait, " ".join(texts))
 
     # ---- keys ------------------------------------------------------------
+    def open_help(self):
+        """Show the help page in the web browser, pausing any play."""
+        if self.game and self.game.state == LIVE:
+            self.pause(True)
+        if not webbrowser.open((ASSETS / "help.html").as_uri()):
+            self.say("Could not open the web browser. Choose How to play in "
+                     "the menu.", always=True)
+
     def key(self, key, shift=False):
         name = {pygame.K_LEFT: "run", pygame.K_RIGHT: "run"}.get(
             key, pygame.key.name(key))
         self.pressed = [0.15, name]
-        if key == pygame.K_F3:
+        if key == pygame.K_F1:
+            self.open_help()
+        elif key == pygame.K_F3:
             self.toggle_guidance()
         elif key == pygame.K_r:
             self.say(self.message)
@@ -434,7 +448,7 @@ class App:
         else:
             self.picture.draw_list(self.screen, self.page_items(),
                                    self.choice, self.page == "help")
-            hint = "Up and Down: move   Enter: choose   Esc: back"
+            hint = "Up and Down: move   Enter: choose   F1: help   Esc: back"
         words = "" if self.page == "help" else self.message
         self.picture.draw_caption(self.screen, words, hint)
         area = self.picture_area()
@@ -483,6 +497,7 @@ def self_test(path):
         return f"{len(app.sounds) + len(app.beeps)} sounds"
 
     check("game", check_app)
+    check("help page", (ASSETS / "help.html").stat)
     check("sound device", lambda: pygame.mixer.get_init() or 1 / 0)
     try:
         import accessible_output2
