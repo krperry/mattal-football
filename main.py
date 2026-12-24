@@ -11,12 +11,17 @@ import sounds
 from game import COLUMNS, DEAD, LANES, LIVE, OVER, READY, TEAMS, Game
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
+VERSION = "1.4.0"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
-MENU = ["Practice, slow defense, best for learning by ear",
-        "Pro 1, the original speed", "Pro 2, 50 percent faster",
-        "Guidance", "Learn the sounds",
-        "How to play", "Quit"]
-LEVEL_FOR_MENU = ("Practice", "Pro 1", "Pro 2")
+LEVEL_FOR_MENU = {
+    "Practice, slow defense, best for learning by ear": "Practice",
+    "Pro 1, the original speed": "Pro 1",
+    "Pro 2, 50 percent faster": "Pro 2"}
+GUIDANCE, ANNOUNCER, LEARN, HOW, QUIT = (
+    "Sounds for blind players", "Opening announcement", "Learn the sounds",
+    "How to play", "Quit")
+MENU = [*LEVEL_FOR_MENU, GUIDANCE, ANNOUNCER, LEARN, HOW, QUIT]
+NEXT_PLAY = "Press S for the next play, or C for the score."
 
 # Keys that screen reader users press for the screen reader, not the game.
 CONTROL_KEYS = (pygame.K_LCTRL, pygame.K_RCTRL)
@@ -24,6 +29,10 @@ READER_KEYS = CONTROL_KEYS + (
     pygame.K_LSHIFT, pygame.K_RSHIFT, pygame.K_LALT, pygame.K_RALT,
     pygame.K_LGUI, pygame.K_RGUI, pygame.K_CAPSLOCK, pygame.K_NUMLOCKCLEAR,
     pygame.K_INSERT, pygame.K_KP0)
+
+# Many laptops need Fn for the F keys, so letters do the same jobs.
+SAME_KEYS = {pygame.K_h: pygame.K_F1, pygame.K_b: pygame.K_F3,
+             pygame.K_a: pygame.K_F4}
 
 # Sounds the 1977 unit made. The rest are guidance for playing by ear.
 ORIGINAL_SOUNDS = ("charge", "whistle", "double_whistle", "tick", "ten_yards")
@@ -37,11 +46,12 @@ HELP = [
     "your row, in front of you. High and fast means he is right next to you. "
     "Deep and slow means he is far away. Silence means nobody is in front.",
     "Home runs to the right: press Right Arrow for each yard. Visitor runs "
-    "to the left: press Left Arrow for each yard.",
+    "to the left: press Left Arrow for each yard. The opposite arrow runs "
+    "backward if there is room behind you.",
     "Up Arrow and Down Arrow change rows. There are three rows. A low thud "
     "means you are at the sideline.",
-    "Hold Shift with Up or Down Arrow to listen to that row without moving. "
-    "A soft tick means nobody is there.",
+    "Hold Shift with an arrow to listen that way without moving. A soft tick "
+    "means nobody is there.",
     "Three tacklers start in a wall across all three rows, so running "
     "straight ahead gains only 2 yards. Move up and down first. That pulls "
     "the wall apart. Then run through a row that goes silent.",
@@ -51,24 +61,34 @@ HELP = [
     "a field goal.",
     "P pauses. R repeats the last message. F2 turns the sounds for the rows "
     "beside you on or off. Escape goes back to the menu.",
-    "F1 opens the full help in your web browser.",
-    "F3 turns guidance off and on. With guidance off, a game has no speech "
-    "and only the sounds the original made, for players who can see the "
-    "field. The menus always speak.",
-    "F4 turns the opening announcement off and on.",
+    "F1 or H tells you what to do now. Press it again for the full help in "
+    "your web browser.",
+    "F3 or B turns the sounds for blind players off and on. When they are "
+    "off, there are only game sounds, and only a screen reader speaks the "
+    "menus.",
+    "F4 or A turns the opening announcement off and on.",
     "Two players take turns. One plays Home and the other plays Visitor. The "
     "computer always plays defense. Alone, you can play both teams.",
 ]
 
 
 def make_speaker():
-    """Speak through JAWS, NVDA or another reader, or Windows speech."""
+    """Speak through JAWS, NVDA or another reader, or Windows speech.
+
+    Returns the speak function, and a function that says whether a screen
+    reader is running, as opposed to plain Windows speech.
+    """
     try:
         from accessible_output2.outputs.auto import Auto
-        return Auto().speak
+        auto = Auto()
+
+        def reader_running():
+            output = auto.get_first_available_output()
+            return output is not None and output.name != "sapi5"
+        return auto.speak, reader_running
     except Exception as error:
         print("No speech available:", error, file=sys.stderr)
-        return lambda text, interrupt=True: print(text)
+        return (lambda text, interrupt=True: print(text)), lambda: False
 
 
 def load_setting(name):
@@ -88,7 +108,7 @@ def save_settings(**settings):
 
 
 class App:
-    def __init__(self, speak=None):
+    def __init__(self, speak=None, reader=lambda: True):
         pygame.mixer.pre_init(sounds.RATE, -16, 2, 256)
         pygame.init()
         height = min(HEIGHT, int(pygame.display.Info().current_h * 0.86))
@@ -99,7 +119,8 @@ class App:
         pygame.key.set_repeat()          # one press is one yard
         self.picture = Picture()
         self.pressed = [0.0, None]       # key to light up, and how long
-        self.speaker = speak or make_speaker()
+        self.speaker, self.reader_running = (
+            (speak, reader) if speak else make_speaker())
 
         def load(wave):
             return pygame.sndarray.make_sound(sounds.to_pcm(wave))
@@ -120,6 +141,9 @@ class App:
         self.announce = load_setting("announcement")
         self.panel = "status"
         self.message = ""
+        self.tip = ""                    # the "what to do now" box
+        self.told_next_play = False
+        self.deaf = 0.6                  # see key()
         self.pending = []                # [seconds left, text]
         self.beep_wait = 0.0
         self.last_front = None
@@ -152,17 +176,27 @@ class App:
             self.greet(0)
 
     # ---- speech and sound ------------------------------------------------
-    def say(self, text, always=False):
-        """Show a message, and speak it unless a game has guidance off."""
+    def say(self, text, always=False, reader=False):
+        """Show a message, and speak it if this player wants speech.
+
+        With the sounds for blind players off, a game is silent, but menus
+        and help (reader=True) still go to a screen reader if one is running.
+        """
         self.pending.clear()
         self.message = text
-        if self.guidance or always or self.page != "game":
+        self.speak(text, always, reader)
+
+    def speak(self, text, always=False, reader=False):
+        reader = reader or self.page != "game"
+        if (self.guidance or always or (reader and self.reader_running())):
             self.speaker(text, interrupt=True)
 
     def guidance_text(self):
-        return ("Guidance on: beeps and speech for playing by ear"
-                if self.guidance else
-                "Guidance off: original sounds only")
+        return f"{GUIDANCE}: " + (
+            "on" if self.guidance else "off, game sounds only")
+
+    def announcer_text(self):
+        return f"{ANNOUNCER}: " + ("on" if self.announce else "off")
 
     def save(self):
         save_settings(guidance=self.guidance, announcement=self.announce)
@@ -170,9 +204,7 @@ class App:
     def toggle_announcement(self):
         self.announce = not self.announce
         self.save()
-        self.say("Opening announcement " + (
-            "on. You will hear it the next time you start the game."
-            if self.announce else "off."), always=True)
+        self.say(self.announcer_text(), always=True)
 
     def toggle_guidance(self):
         self.guidance = not self.guidance
@@ -224,6 +256,15 @@ class App:
             distance = game.distance_ahead(game.lane + self.side_turn)
             if distance is not None:
                 self.beep(self.side, distance, self.side_turn, 0.35)
+
+    def listen_along(self, ahead):
+        """Listen in front of or behind the runner in his own row."""
+        distance = (self.game.distance_ahead() if ahead
+                    else self.game.distance_behind())
+        if distance is None:
+            self.play("clear")
+        else:
+            self.beep(self.side, distance, 0, 1.0)
 
     def listen(self, offset):
         lane = self.game.lane + offset
@@ -297,21 +338,84 @@ class App:
                 texts.append(f"Game over. {winner}. Home {home}, Visitor "
                              f"{visitor}. Press Enter for the menu.")
         self.game.events.clear()
+        if texts and self.game.state == DEAD and not self.told_next_play:
+            self.told_next_play = True   # said once, always on the screen
+            texts.append(NEXT_PLAY)
         if sound:
             self.play(sound)
         if texts:
             self.say_later(wait, " ".join(texts))
 
     # ---- keys ------------------------------------------------------------
-    def open_help(self):
-        """Show the help page in the web browser, pausing any play."""
-        if self.game and self.game.state == LIVE:
-            self.pause(True)
-        if not webbrowser.open((ASSETS / "help.html").as_uri()):
+    def what_to_do(self):
+        """One sentence or two about what the player can do right now."""
+        g = self.game
+        if self.page != "game":
+            return ("Press Up or Down Arrow to choose, then Enter. Or click "
+                    "with the mouse. Escape goes back.")
+        if g.state == OVER:
+            return "The game is over. Press Enter for the menu."
+        if g.state == DEAD:
+            return ("The play is over. Press S to start the next play. Or "
+                    "press C to see the score and start the next play.")
+        run, back = ("Right", "Left") if g.team == 0 else ("Left", "Right")
+        text = (f"{TEAMS[g.team]} has the ball. Press {run} Arrow to run and "
+                f"{back} Arrow to back up. Up and Down Arrow change rows. "
+                "Stay away from the tacklers.")
+        if g.down == 4:
+            text += " It is fourth down, so you can also press K to kick."
+        if self.paused:
+            text = "The game is paused. Press P to go on. " + text
+        return text
+
+    def prompt(self):
+        """The same thing in a few words, always on the screen."""
+        g = self.game
+        if self.page != "game":
+            return ""
+        if self.paused:
+            return "PAUSED. Press P to go on."
+        if g.state == OVER:
+            return "Press Enter for the menu"
+        if g.state == DEAD:
+            return "S: next play     C: score and next play"
+        run = "Right" if g.team == 0 else "Left"
+        return (f"{run} Arrow: run     Up and Down: change rows"
+                + ("     K: kick" if g.down == 4 else ""))
+
+    def score_line(self):
+        g = self.game
+        if g is None:
+            return f"LED Football {VERSION}"
+        need = "goal" if g.to_go is None else g.to_go
+        return (f"Home {g.scores[0]}   Visitor {g.scores[1]}   "
+                f"Quarter {g.quarter}   {g.clock:.1f} left   "
+                f"{ORDINALS[g.down - 1]} and {need}")
+
+    def show_help(self):
+        """First press: what to do now. Second press: the full help page."""
+        if self.tip:
+            self.tip = ""
+            if webbrowser.open((ASSETS / "help.html").as_uri()):
+                return
             self.say("Could not open the web browser. Choose How to play in "
-                     "the menu.", always=True)
+                     "the menu.", reader=True)
+            return
+        if self.game and self.game.state == LIVE:
+            self.paused = True
+        self.pending.clear()
+        self.tip = self.what_to_do() + " Press F1 again for the full help."
+        self.speak(self.tip, reader=True)
 
     def key(self, key, shift=False):
+        """Handle one key press.
+
+        A key held down while the game opens, such as the Enter that started
+        it, must not count: it would skip the announcer and start a game.
+        """
+        if self.deaf > 0:
+            return
+        key = SAME_KEYS.get(key, key)
         name = {pygame.K_LEFT: "run", pygame.K_RIGHT: "run"}.get(
             key, pygame.key.name(key))
         self.pressed = [0.15, name]
@@ -325,10 +429,13 @@ class App:
         if self.welcoming:
             self.stop_welcome()
             self.greet(0.5)              # unless this key says something
+        if key != pygame.K_F1:
+            self.tip = ""
         if key == pygame.K_F4:
             self.toggle_announcement()
         elif key == pygame.K_F1:
-            self.open_help()
+            self.show_help()
+            return
         elif key == pygame.K_F3:
             self.toggle_guidance()
         elif key == pygame.K_r:
@@ -339,16 +446,25 @@ class App:
             self.menu_key(key)
 
     def click(self, position):
-        """Let the mouse press the keys drawn on the handheld."""
+        """Let the mouse press the drawn keys and choose menu lines."""
         area = self.picture_area()
-        if self.page != "game" or not area.collidepoint(position):
+        if not area.collidepoint(position):
             return
         x = (position[0] - area.x) * WIDTH // area.w
         y = (position[1] - area.y) * HEIGHT // area.h
+        if self.tip:
+            self.tip = ""
+            return
+        if self.page in ("menu", "learn"):
+            row = self.picture.item_at(x, y, len(self.page_items()))
+            if row is not None:
+                self.choice = row
+                self.key(pygame.K_RETURN)
+            return
         for name, (rect, _, _) in KEYS.items():
-            if rect.collidepoint(x, y):
-                if name == "run":
-                    name = "right" if self.game.team == 0 else "left"
+            if self.page == "game" and rect.collidepoint(x, y):
+                if name == "run":        # the two halves of the run key
+                    name = "left" if x < rect.centerx else "right"
                 self.key(pygame.key.key_code(name))
 
     def to_menu(self):
@@ -371,8 +487,9 @@ class App:
 
     def page_items(self):
         if self.page == "menu":
-            return [self.guidance_text() if item == "Guidance" else item
-                    for item in MENU]
+            now = {GUIDANCE: self.guidance_text(),
+                   ANNOUNCER: self.announcer_text()}
+            return [now.get(item, item) for item in MENU]
         if self.page == "help":
             return HELP
         return [text for text, _ in self.learn_items()]
@@ -395,15 +512,18 @@ class App:
                 self.choose()
 
     def choose(self):
-        if self.choice < 3:
-            self.start(LEVEL_FOR_MENU[self.choice])
-        elif self.choice == 3:
+        item = MENU[self.choice]
+        if item in LEVEL_FOR_MENU:
+            self.start(LEVEL_FOR_MENU[item])
+        elif item == GUIDANCE:
             self.toggle_guidance()
-        elif self.choice == 4:
+        elif item == ANNOUNCER:
+            self.toggle_announcement()
+        elif item == LEARN:
             self.page, self.choice = "learn", 0
             self.say("Learn the sounds. Up and Down Arrow to move, Enter to "
                      "play, Escape for the menu. " + self.page_items()[0])
-        elif self.choice == 5:
+        elif item == HOW:
             self.page, self.choice = "help", 0
             self.say("How to play. Down Arrow for the next part, Escape for "
                      "the menu. " + HELP[0])
@@ -447,8 +567,9 @@ class App:
         elif key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT,
                      pygame.K_RIGHT, pygame.K_k):
             if g.state == DEAD:
-                self.say("Press S for status or C for score to set up the "
-                         "next play.")
+                # Do not talk over the tackle message: the player is often
+                # still pressing the run key. F1 says what to do.
+                self.play("sideline")
                 return
             if g.state == OVER:
                 return
@@ -460,14 +581,19 @@ class App:
                     g.dodge(direction)
             elif key == pygame.K_k:
                 g.kick()
-            elif (key == pygame.K_RIGHT) == (g.team == 0):
-                g.forward()
-            else:                       # the original could not run backward
-                self.play("sideline")
+            else:
+                ahead = (key == pygame.K_RIGHT) == (g.team == 0)
+                if shift and self.guidance:
+                    self.listen_along(ahead)
+                elif ahead:
+                    g.forward()
+                else:
+                    g.back()
             self.handle_events()
 
     # ---- time ------------------------------------------------------------
     def update(self, seconds):
+        self.deaf = max(0.0, self.deaf - seconds)
         if self.welcoming:
             self.update_welcome(seconds)
         for item in list(self.pending):
@@ -498,15 +624,18 @@ class App:
             pressed = self.pressed[1] if self.pressed[0] > 0 else None
             self.picture.draw_game(self.screen, self.game, self.panel,
                                    self.blink, pressed)
-            hint = ("PAUSED. Press P to go on." if self.paused else
-                    "Arrows: move   S: status   C: score   K: kick   "
-                    "F3: guidance   Esc: menu")
+            hint = ("P: pause   F1 or H: help   F3 or B: sounds for blind "
+                    "players   Esc: menu")
         else:
             self.picture.draw_list(self.screen, self.page_items(),
                                    self.choice, self.page == "help")
-            hint = "Up and Down: move   Enter: choose   F1: help   Esc: back"
+            hint = ("Up and Down: move   Enter: choose   F1 or H: help   "
+                    "Esc: back")
+        if self.tip:
+            self.picture.draw_tip(self.screen, self.tip)
         words = "" if self.page == "help" else self.message
-        self.picture.draw_caption(self.screen, words, hint)
+        self.picture.draw_caption(self.screen, self.score_line(), words,
+                                  self.prompt(), hint)
         area = self.picture_area()
         self.window.fill((0, 0, 0))
         self.window.blit(
@@ -539,7 +668,7 @@ def self_test(path):
 
     Makes no sound and speaks nothing. Run: LEDFootball --self-test FILE
     """
-    lines = []
+    lines = [f"version {VERSION}"]
 
     def check(name, action):
         try:

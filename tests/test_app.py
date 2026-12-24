@@ -13,7 +13,7 @@ import pytest
 from game import DEAD, LIVE, READY
 import main
 from main import App
-from picture import CARD, HEIGHT, KEYS, WIDTH
+from picture import CARD, HEIGHT, KEYS, ROW, TIP, WIDTH
 
 
 @pytest.fixture
@@ -22,6 +22,7 @@ def app(tmp_path, monkeypatch):
     spoken = []
     a = App(speak=lambda text, interrupt=True: spoken.append(text))
     a.spoken = spoken
+    a.deaf = 0
     a.key(pygame.K_RETURN)
     return a
 
@@ -36,6 +37,8 @@ def test_home_runs_right_and_visitor_runs_left(app):
     g.team = 1
     app.key(pygame.K_LEFT)
     assert g.ball == 22
+    app.key(pygame.K_RIGHT)                      # backward
+    assert g.ball == 21
     app.key(pygame.K_UP)
     assert g.lane == 0
 
@@ -71,7 +74,7 @@ def test_touchdown_plays_charge_then_speaks(app):
     assert played[-1] == "charge" and "Touchdown" not in app.spoken[-1]
     for _ in range(90):
         app.update(0.02)
-    assert app.spoken[-1] == "Touchdown, Home!"
+    assert app.spoken[-1].startswith("Touchdown, Home!")
     assert app.game.state == DEAD
     app.key(pygame.K_c)
     assert "Home 7, Visitor 0" in app.spoken[-1]
@@ -107,13 +110,14 @@ def test_mouse_presses_the_drawn_keys(app):
 
     def click(name):
         x, y = KEYS[name][0].center
+        x += 15                                  # right half of the run key
         app.click((area.x + x * area.w // WIDTH,
                    area.y + y * area.h // HEIGHT))
     click("run")
     assert app.game.ball == 21
     app.game.team = 1
     click("run")
-    assert app.game.ball == 22
+    assert app.game.ball == 20
     click("up")
     assert app.game.lane == 0
 
@@ -121,12 +125,12 @@ def test_mouse_presses_the_drawn_keys(app):
 def test_every_list_fits_on_the_card(app):
     for page in ("menu", "learn"):
         app.page = page
-        assert 36 + len(app.page_items()) * 52 <= CARD.h
+        assert 36 + len(app.page_items()) * ROW <= CARD.h
 
 
 def test_guidance_off_leaves_only_the_original_sounds(app):
     app.key(pygame.K_F3)
-    assert "Guidance off" in app.spoken[-1]      # the switch always speaks
+    assert "game sounds only" in app.spoken[-1]      # the switch always speaks
     count, beeps, played = len(app.spoken), [], []
     app.beep = lambda *a: beeps.append(a)
     app.effects = type("Channel", (), {
@@ -139,7 +143,7 @@ def test_guidance_off_leaves_only_the_original_sounds(app):
     for _ in range(100):
         app.update(0.02)
     assert played == [app.sounds["charge"]]
-    assert app.message == "Touchdown, Home!"     # still shown on screen
+    assert "Touchdown, Home!" in app.message     # still shown on screen
     assert len(app.spoken) == count
     app.key(pygame.K_ESCAPE)
     assert len(app.spoken) == count + 1          # menus speak
@@ -148,7 +152,7 @@ def test_guidance_off_leaves_only_the_original_sounds(app):
 def test_guidance_setting_is_remembered(app):
     assert main.load_setting("guidance")
     app.key(pygame.K_ESCAPE)
-    app.choice = 3
+    app.choice = main.MENU.index(main.GUIDANCE)
     app.key(pygame.K_RETURN)
     assert not main.load_setting("guidance")
     app.key(pygame.K_F3)
@@ -163,22 +167,106 @@ def test_damaged_settings_turn_guidance_on(app):
 
 
 def test_menu_opens_the_right_pages(app):
-    for choice, page in ((4, "learn"), (5, "help")):
+    for choice, page in ((main.LEARN, "learn"), (main.HOW, "help")):
         app.key(pygame.K_ESCAPE)
-        app.choice = choice
+        app.choice = main.MENU.index(choice)
         app.key(pygame.K_RETURN)
         assert app.page == page
 
 
-def test_f1_opens_help_and_pauses_the_play(app, monkeypatch):
+def test_f1_says_what_to_do_then_opens_the_help_page(app, monkeypatch):
     opened = []
     monkeypatch.setattr(main.webbrowser, "open",
                         lambda url: opened.append(url) or True)
     app.key(pygame.K_UP)
     app.key(pygame.K_F1)
-    assert app.paused and opened[0].startswith("file:///")
+    assert app.paused and not opened
+    assert app.tip == app.spoken[-1] and "Right Arrow to run" in app.tip
+    app.key(pygame.K_h)                          # the same as F1
+    assert opened[0].startswith("file:///")
     assert opened[0].endswith("assets/help.html")
-    assert (main.ASSETS / "help.html").exists()
+    assert (main.ASSETS / "help.html").exists() and not app.tip
+
+
+def test_help_after_a_play_explains_s_and_c(app):
+    app.game.tacklers = [[1, 1]]
+    app.key(pygame.K_RIGHT)
+    app.key(pygame.K_F1)
+    assert "Press S" in app.tip and "press C" in app.tip
+    app.key(pygame.K_s)
+    assert not app.tip and app.game.state == READY
+
+
+def test_next_play_is_spoken_once_but_always_shown(app):
+    for turn in range(3):
+        app.game.tacklers = [[1, 1]]
+        app.key(pygame.K_RIGHT)
+        app.key(pygame.K_RIGHT)                  # still pressing run
+        run_for(app, 1)
+        assert "Tackled" in app.spoken[-1]
+        assert (main.NEXT_PLAY in app.spoken[-1]) == (turn == 0)
+        assert "S: next play" in app.prompt()
+        app.key(pygame.K_s)
+
+
+def test_sighted_player_without_a_reader_hears_no_speech(app):
+    app.reader_running = lambda: False
+    app.key(pygame.K_b)                          # the same as F3
+    count = len(app.spoken)
+    app.key(pygame.K_F1)
+    app.key(pygame.K_ESCAPE)
+    app.key(pygame.K_DOWN)
+    assert len(app.spoken) == count
+    app.reader_running = lambda: True            # a blind player sits down
+    app.key(pygame.K_DOWN)
+    app.key(pygame.K_F1)
+    assert len(app.spoken) == count + 2
+    app.reader_running = lambda: False
+    app.key(pygame.K_b)
+    assert app.spoken[-1].endswith(": on")       # the switch always speaks
+
+
+def test_enter_held_from_launching_does_not_start_a_game(app):
+    a, spoken, played = start_app()
+    a.deaf = 0.6
+    a.key(pygame.K_RETURN)
+    run_for(a, 2)
+    assert a.page == "menu" and played == [a.welcome]
+
+
+def test_mouse_chooses_menu_lines(app):
+    app.key(pygame.K_ESCAPE)
+    area = app.picture_area()
+    row = main.MENU.index(main.LEARN)
+    app.click((area.x + 200 * area.w // WIDTH,
+               area.y + (CARD.y + 36 + row * ROW + 20) * area.h // HEIGHT))
+    assert app.page == "learn"
+
+
+def test_shift_listens_in_front_and_behind(app):
+    heard = []
+    app.beep = lambda ch, distance, offset, level: heard.append(distance)
+    app.game.column, app.game.tacklers = 3, [[1, 1], [1, 7]]
+    app.key(pygame.K_LEFT, shift=True)
+    app.key(pygame.K_RIGHT, shift=True)
+    assert heard == [2, 4] and app.game.column == 3
+
+
+def test_words_fit_on_the_screen(app):
+    app.game.scores, app.game.down = [140, 140], 4
+    app.paused = False
+    font = app.picture.font
+    assert font(24, True).size(app.score_line())[0] < WIDTH
+    assert font(26, True).size(app.prompt())[0] < WIDTH
+    app.paused = True
+    lines = app.picture.wrap(app.what_to_do() + " Press F1 again for the "
+                             "full help.", 28, TIP.w - 60)
+    assert 28 + len(lines) * 40 <= TIP.h
+
+
+def test_version_matches_the_project():
+    project = (Path(main.__file__).parent / "pyproject.toml").read_text()
+    assert f'version = "{main.VERSION}"' in project
 
 
 def test_help_page_links_all_lead_somewhere():
@@ -192,6 +280,7 @@ def start_app():
     spoken, played = [], []
     a = App(speak=lambda text, interrupt=True: spoken.append(text))
     a.busy = True
+    a.deaf = 0
     a.effects = type("Channel", (), {
         "play": lambda self, sound: played.append(sound),
         "get_busy": lambda self: a.busy})()
@@ -242,7 +331,7 @@ def test_skipping_with_an_unused_key_still_speaks_the_menu(app):
 
 def test_f4_turns_the_announcer_off_for_good(app):
     app.key(pygame.K_F4)
-    assert "announcement off" in app.spoken[-1]
+    assert "announcement: off" in app.spoken[-1]
     a, spoken, played = start_app()
     run_for(a, 2)
     assert played == [] and spoken[0].startswith("LED Football")

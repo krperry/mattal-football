@@ -173,10 +173,36 @@ def test_random_games_stay_legal(seed):
             break
         g.set_up()
         r.choice([g.forward, g.forward, lambda: g.dodge(1),
-                  lambda: g.dodge(-1), g.kick])()
+                  lambda: g.dodge(-1), g.back, g.kick])()
         g.update(0.25)
         spots = [tuple(t) for t in g.tacklers]
         assert len(set(spots)) == 5
         assert (g.lane, g.column) not in spots
         assert 1 <= g.ball <= 99 and 1 <= g.down <= 4
     assert g.state == OVER
+
+
+def test_running_backward_needs_room():
+    g = new()
+    clear_field(g)
+    g.back()
+    assert names(g) == ["sideline"] and g.state == READY
+    g.forward()
+    g.forward()
+    g.back()
+    assert (g.column, g.ball, g.gain) == (1, 21, 1)
+    g.tacklers = [[1, 0]]
+    assert g.distance_behind() == 1
+    g.back()
+    assert g.events[-1] == ("tackle", "from behind", 1, "tackle")
+
+
+def test_ten_yard_beep_sounds_once():
+    g = new()
+    clear_field(g)
+    for _ in range(11):
+        g.forward()
+    g.back()
+    g.back()
+    g.forward()
+    assert names(g).count("ten yards") == 1

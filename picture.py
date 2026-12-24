@@ -3,10 +3,11 @@ import pygame
 
 from game import COLUMNS, LANES, LIVE
 
-WIDTH, HEIGHT = 800, 1200
+WIDTH, HEIGHT = 800, 1280
 ROOM, CASE, SHADE = (44, 26, 20), (236, 224, 200), (196, 180, 152)
 EDGE, BLUE, GREEN = (150, 134, 108), (24, 74, 150), (30, 92, 34)
 BLACK, WHITE, ENDZONE = (12, 8, 10), (244, 244, 240), (62, 140, 205)
+YELLOW = (255, 214, 64)
 TEAL, ORANGE, RED = (22, 104, 128), (244, 142, 26), (226, 62, 26)
 KEY_TEXT = (226, 236, 214)
 LED, LED_OFF = (255, 44, 56), (30, 8, 12)
@@ -23,6 +24,8 @@ KEYS = {                                     # key: rectangle, face, colour
     "down": (pygame.Rect(566, 700, 78, 72), "down", RED),
 }
 CARD = pygame.Rect(40, 40, 720, 1040)        # menus and help
+ROW = 52                                     # height of a menu line
+TIP = pygame.Rect(76, 560, 648, 500)         # what to do now
 SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc",
             "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg",
             "9": "abcdfg"}
@@ -241,13 +244,30 @@ class Picture:
             line = trial
         return lines + [line]
 
-    def draw_caption(self, surface, text, hint):
-        pygame.draw.rect(surface, ROOM, (0, 1098, WIDTH, 102))
-        for i, line in enumerate(self.wrap(text, 22, 740)[:2]):
-            self.text(surface, line, (WIDTH // 2, 1116 + i * 27), 22, WHITE,
+    def draw_caption(self, surface, score, text, prompt, hint):
+        """The score, the last message, what to do now, and the keys."""
+        pygame.draw.rect(surface, ROOM, (0, 1092, WIDTH, HEIGHT - 1092))
+        middle = WIDTH // 2
+        self.text(surface, score, (middle, 1112), 24, WHITE)
+        for i, line in enumerate(self.wrap(text, 22, 760)[:2]):
+            self.text(surface, line, (middle, 1146 + i * 27), 22, WHITE,
                       False)
-        self.text(surface, hint, (WIDTH // 2, 1180), 18, (214, 196, 170),
-                  False)
+        self.text(surface, prompt, (middle, 1213), 26, YELLOW)
+        self.text(surface, hint, (middle, 1254), 18, (214, 196, 170), False)
+
+    def draw_tip(self, surface, text):
+        """A box over the keys that says what to do now."""
+        pygame.draw.rect(surface, BLACK, TIP, border_radius=8)
+        pygame.draw.rect(surface, YELLOW, TIP, 4, border_radius=8)
+        for i, line in enumerate(self.wrap(text, 28, TIP.w - 60)):
+            image = self.font(28).render(line, True, WHITE)
+            surface.blit(image, (TIP.x + 30, TIP.y + 28 + i * 40))
+
+    def item_at(self, x, y, count):
+        """Which menu line is at this point, or None."""
+        row = (y - CARD.y - 36) // ROW
+        inside = CARD.collidepoint(x, y) and 0 <= row < count
+        return row if inside else None
 
     def draw_list(self, surface, items, choice, whole_item):
         """A menu, or one page of help when whole_item is set."""
@@ -262,7 +282,7 @@ class Picture:
                 surface.blit(image, (CARD.x + 40, CARD.y + 60 + i * 46))
             return
         for i, item in enumerate(items):
-            y = CARD.y + 36 + i * 52
+            y = CARD.y + 36 + i * ROW
             if i == choice:
                 pygame.draw.rect(surface, BLUE, (CARD.x + 20, y, 680, 48),
                                  border_radius=6)

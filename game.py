@@ -69,6 +69,7 @@ class Game:
         self.tacklers = [list(p) for p in FORMATION]
         self.tackled_by = None
         self.gain = 0
+        self.reached = False         # crossed the first down mark yet?
         self.timer = 0.0
         self.state = READY
 
@@ -100,9 +101,24 @@ class Game:
                 return distance
         return None
 
+    def distance_behind(self):
+        """Yards to the nearest tackler behind the runner in his row."""
+        for distance in range(1, self.column + 1):
+            if self._tackler_at(self.lane, self.column - distance) \
+                    is not None:
+                return distance
+        return None
+
     # ---- the player's keys -----------------------------------------------
     def forward(self):
         self._move(0, 1)
+
+    def back(self):
+        """Run backward, if there is room behind the runner."""
+        if self.column == 0:
+            self.events.append(("sideline",))
+        else:
+            self._move(0, -1)
 
     def dodge(self, direction):
         """-1 moves up a row, 1 moves down a row."""
@@ -125,7 +141,8 @@ class Game:
         self.ball += ahead
         self.gain += ahead
         self.events.append(("step",))
-        if ahead and self.ball == self.target < 100:
+        if self.ball == self.target < 100 and not self.reached:
+            self.reached = True
             self.events.append(("ten yards",))
         if self.ball >= 100:
             self._score(7, "touchdown")

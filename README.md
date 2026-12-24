@@ -16,8 +16,8 @@ Windows speech if there is none.
 ## Opening announcement
 
 An announcer welcomes you each time the game starts and tells you the main
-keys. Press any key to skip it. Press F4 to turn it off, so you do not hear
-it again, or back on. The setting is remembered.
+keys. Press any key to skip it. Press F4 or A to turn it off, so you do not
+hear it again, or back on. The setting is remembered.
 
 ## What you hear
 
@@ -33,29 +33,31 @@ it again, or back on. The setting is remembered.
 
 ## Keys
 
-- Right Arrow: run one yard when Home has the ball
-- Left Arrow: run one yard when Visitor has the ball
+- Right Arrow: Home runs one yard; Visitor backs up one yard
+- Left Arrow: Visitor runs one yard; Home backs up one yard
 - Up and Down Arrow: change rows
-- Shift with Up or Down Arrow: listen to that row without moving
+- Shift with an arrow: listen that way without moving
 - S: status, and set up the next play
 - C: score and time, and set up the next play
 - K: kick, on fourth down only
 - P: pause
 - R: repeat the last message
-- F1: open the full help page in your web browser
+- F1 or H: show and speak what to do now; press again for the full help page
 - F2: also hear the rows beside you, one in each ear
-- F3: guidance on or off
-- F4: opening announcement on or off
+- F3 or B: sounds for blind players on or off
+- F4 or A: opening announcement on or off
 - Escape: menu
 
-You can also click the keys drawn on the handheld.
+Many laptops need Fn for the F keys, so the letters do the same jobs. You can
+also click the menu and the keys drawn on the handheld.
 
 ## For players who can see the field
 
-Press F3, or use the menu, to turn guidance off. A game then has no speech
-and only the kinds of sound the original made: the clock tick, whistles,
-first down beep and touchdown tune. Messages still show on the screen. The
-menus always speak, and the setting is remembered.
+Press F3 or B, or use the menu, to turn off the sounds for blind players. Then
+you hear only the clock tick, whistles, first down beep and touchdown tune.
+There is no speech, unless a screen reader is running, which still reads the
+menus and help. The score and what to press next always show under the
+handheld. The setting is remembered.
 
 ## How to get past the line
 
@@ -88,6 +90,8 @@ Manual: <https://archive.org/details/manuals-handheld-games-Mattel-Football>
   the way the designers' 1977 prototype program does, described on the same
   page. This is new code, not a copy of the original program.
 - **Speed:** Pro 1 is estimated from a few seconds of the recording.
+- **Running backward:** the designers' prototype and the manual have only
+  forward and sideways moves. We added it because players remember it.
 - **Our own:** the tackler beeps, step, tick, first down, kick and sideline
   sounds, and the Practice level.
 
