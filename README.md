@@ -56,6 +56,8 @@ also click the menu and the keys drawn on the handheld.
 - **Settings:** the game remembers your choices.
   - Speed: opens a menu with half, regular, 50 percent faster and
     super fast. It starts on regular.
+  - Difficulty: opens a menu with easy, medium and original. It starts on
+    original.
   - Opening announcement: on or off. It starts on.
   - Sounds for blind players: on or off. It starts on.
 - **Help:** learn the sounds, how to play, and about, which gives the version
@@ -94,7 +96,12 @@ Manual: <https://archive.org/details/manuals-handheld-games-Mattel-Football>
   [captured from a real unit](https://www.seanriddle.com/footballproto.html).
 - **Tacklers:** they line up as in that recording. They choose their moves
   the way the designers' 1977 prototype program does, described on the same
-  page. This is new code, not a copy of the original program.
+  page. The time between moves is slightly uneven, as it was there. The game
+  that was sold may differ. This is new code, not a copy of the original
+  program.
+- **Difficulty:** original keeps those rules, where every step is toward the
+  runner. Our addition is that about a quarter of the steps go any way at all
+  on medium, and about half on easy.
 - **Speed:** Regular is estimated from a few seconds of the recording.
 - **Running backward:** the designers' prototype and the manual have only
   forward and sideways moves. We added it because players remember it.

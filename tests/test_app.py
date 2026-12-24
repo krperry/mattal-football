@@ -154,10 +154,26 @@ def test_speed_menu_starts_on_regular_and_is_remembered(app):
         open_line(app, "Settings", main.SPEED, speed)
         assert app.page == "Settings" and app.choice == 0
         assert app.spoken[-1] == f"Settings. Speed: {speed}"
-        assert App(speak=lambda text, interrupt=True: None).speed == speed
+        assert App(speak=lambda text, interrupt=True: None).chosen[
+            main.SPEED] == speed
         open_line(app, "Play")
         assert app.game.level == speed
-        assert app.spoken[-1].startswith(f"Speed: {speed}. Home ball")
+        assert app.spoken[-1].startswith(
+            f"Speed: {speed}. Difficulty: original. Home ball")
+
+
+def test_difficulty_menu_starts_on_original_and_is_remembered(app):
+    assert app.game.difficulty == "original"
+    open_line(app, "Settings", main.DIFFICULTY)
+    assert app.page_items() == ["Easy", "Medium", "Original, selected"]
+    assert app.spoken[-1] == "Difficulty. Original, selected"
+    for difficulty in main.DIFFICULTIES:
+        open_line(app, "Settings", main.DIFFICULTY, difficulty)
+        assert app.spoken[-1] == f"Settings. Difficulty: {difficulty}"
+        again = App(speak=lambda text, interrupt=True: None)
+        assert again.chosen == {"Speed": "regular", "Difficulty": difficulty}
+        open_line(app, "Play")
+        assert app.game.difficulty == difficulty
 
 
 def test_leaving_the_speed_menu_changes_nothing(app):
@@ -165,7 +181,7 @@ def test_leaving_the_speed_menu_changes_nothing(app):
         open_line(app, "Settings", main.SPEED)
         app.key(pygame.K_DOWN)
         app.key(key)
-        assert app.page == "Settings" and app.speed == "regular"
+        assert app.page == "Settings" and app.chosen[main.SPEED] == "regular"
         assert app.spoken[-1] == "Settings. Speed: regular"
 
 
@@ -173,13 +189,14 @@ def test_damaged_speed_setting_is_regular(app):
     main.SETTINGS.parent.mkdir(parents=True, exist_ok=True)
     for text in ("", "[]", "{}", '{"speed": "warp"}', '{"speed": [1]}'):
         main.SETTINGS.write_text(text)
-        assert main.load_speed() == "regular"
+        assert main.load_choice(main.SPEED) == "regular"
 
 
 def test_both_settings_start_on_and_are_remembered(app):
     open_line(app, "Settings")
-    assert app.page_items()[1:] == ["Opening announcement: on",
+    assert app.page_items()[2:] == ["Opening announcement: on",
                                     "Sounds for blind players: on"]
+    app.key(pygame.K_DOWN)
     app.key(pygame.K_DOWN)
     app.key(pygame.K_RETURN)
     app.key(pygame.K_DOWN)

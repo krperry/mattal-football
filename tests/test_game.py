@@ -6,7 +6,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import sounds
-from game import COLUMNS, DEAD, FORMATION, LEVELS, LIVE, OVER, READY, Game
+from game import (COLUMNS, DEAD, DIFFICULTIES, FORMATION, LANES, LEVELS, LIVE,
+                  OVER, READY, Game)
 
 
 def new(**kw):
@@ -162,6 +163,34 @@ def test_pro_2_is_fifty_percent_faster():
     assert LEVELS["super fast"] == LEVELS["regular"] / 2
 
 
+def steps_toward_the_runner(difficulty):
+    """What share of 4000 steps by one tackler are toward the runner."""
+    g = Game(rng=random.Random(5), difficulty=difficulty)
+    closer = 0
+    for _ in range(4000):
+        g.tacklers = [[1, 5]]
+        g.lane, g.column = 0, 2
+        g._move_a_tackler()
+        lane, column = g.tacklers[0]
+        assert 0 <= lane < LANES and 0 <= column < COLUMNS
+        closer += lane + abs(column - 2) < 4
+    return closer / 4000
+
+
+def test_difficulty_is_how_often_tacklers_step_the_wrong_way():
+    # Half of the random steps are toward the runner by luck.
+    assert steps_toward_the_runner("original") == 1
+    assert steps_toward_the_runner("medium") == pytest.approx(0.875, abs=0.03)
+    assert steps_toward_the_runner("easy") == pytest.approx(0.75, abs=0.03)
+
+
+def test_waits_between_moves_are_uneven_like_the_prototype():
+    g = new()
+    waits = [g._next_wait() / g.move_delay for _ in range(2000)]
+    assert min(waits) >= 5 / 5.5 and max(waits) <= 6 / 5.5
+    assert sum(waits) / 2000 == pytest.approx(1, abs=0.01)
+
+
 def test_pitch_is_higher_when_closer():
     p = [sounds.defender_pitch(d) for d in range(COLUMNS)]
     assert p == sorted(p, reverse=True) and p[-1] > 200
@@ -170,7 +199,8 @@ def test_pitch_is_higher_when_closer():
 @pytest.mark.parametrize("seed", range(200))
 def test_random_games_stay_legal(seed):
     r = random.Random(seed)
-    g = Game("50 percent faster", random.Random(seed))
+    g = Game("50 percent faster", random.Random(seed),
+             random.Random(seed).choice(list(DIFFICULTIES)))
     for _ in range(100000):
         if g.state == OVER:
             break

@@ -20,6 +20,10 @@ TEAMS = ("Home", "Visitor")
 LEVELS = {"half": 1.0, "regular": 0.5, "50 percent faster": 0.5 / 1.5,
           "super fast": 0.25}
 
+# How often a tackler steps in any direction instead of toward the runner.
+# In the original every step was toward the runner.
+DIFFICULTIES = {"easy": 0.5, "medium": 0.25, "original": 0.0}
+
 # (lane, column) of the five tacklers, as seen on a real unit: three across
 # the line, one behind them, and the "safety man" at the far end.
 FORMATION = ((0, 3), (1, 3), (2, 3), (1, 5), (1, 8))
@@ -28,9 +32,11 @@ READY, LIVE, DEAD, OVER = "ready", "live", "dead", "over"
 
 
 class Game:
-    def __init__(self, level="regular", rng=None):
+    def __init__(self, level="regular", rng=None, difficulty="original"):
         self.move_delay = LEVELS[level]
         self.level = level
+        self.difficulty = difficulty
+        self.mistakes = DIFFICULTIES[difficulty]
         self.rng = rng or random.Random()
         self.scores = [0, 0]
         self.quarter = 1
@@ -73,6 +79,7 @@ class Game:
         self.gain = 0
         self.reached = False         # crossed the first down mark yet?
         self.timer = 0.0
+        self.wait = self._next_wait()
         self.state = READY
 
     def state_is(self, *states):
@@ -173,16 +180,22 @@ class Game:
         if int(before * 10) != int(self.clock * 10):
             self.events.append(("tick",))
         self.timer += seconds
-        while (self.timer >= self.move_delay and self.state == LIVE
+        while (self.timer >= self.wait and self.state == LIVE
                and self.tacklers):
-            self.timer -= self.move_delay
+            self.timer -= self.wait
+            self.wait = self._next_wait()
             self._move_a_tackler()
+
+    def _next_wait(self):
+        """The 1977 prototype waited 5 to 6 units, at random, between moves."""
+        return self.move_delay * self.rng.uniform(5, 6) / 5.5
 
     def _move_a_tackler(self):
         """One random tackler takes a random step closer to the runner.
 
         This follows the designers' 1977 prototype: if a teammate is already
-        in that spot, nobody moves this time.
+        in that spot, nobody moves this time. On the easier difficulties the
+        step is sometimes in any direction that stays on the field.
         """
         i = self.rng.randrange(len(self.tacklers))
         lane, column = self.tacklers[i]
@@ -192,6 +205,11 @@ class Game:
         if column != self.column:
             steps.append(
                 (lane, column + (1 if self.column > column else -1)))
+        if self.mistakes and self.rng.random() < self.mistakes:
+            steps = [(row, col) for row, col in (
+                (lane - 1, column), (lane + 1, column),
+                (lane, column - 1), (lane, column + 1))
+                if 0 <= row < LANES and 0 <= col < COLUMNS]
         spot = self.rng.choice(steps)
         if spot == (self.lane, self.column):
             self._tackle(i)

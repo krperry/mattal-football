@@ -8,21 +8,24 @@ from pathlib import Path
 import pygame
 
 import sounds
-from game import COLUMNS, DEAD, LANES, LEVELS, LIVE, OVER, READY, TEAMS, Game
+from game import (COLUMNS, DEAD, DIFFICULTIES, LANES, LEVELS, LIVE, OVER,
+                  READY, TEAMS, Game)
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
 NAME = "LED Football"
-VERSION = "1.8.1"                # keep the same as pyproject.toml
+VERSION = "1.9.0"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
-SPEED, ANNOUNCER, BLIND_SOUNDS = (
-    "Speed", "Opening announcement", "Sounds for blind players")
+SPEED, DIFFICULTY, ANNOUNCER, BLIND_SOUNDS = (
+    "Speed", "Difficulty", "Opening announcement", "Sounds for blind players")
 # Each menu page and its lines. A line named after a page opens that page.
 PAGES = {
     "Main menu": ["Play", "Settings", "Help"],
-    "Settings": [SPEED, ANNOUNCER, BLIND_SOUNDS],
+    "Settings": [SPEED, DIFFICULTY, ANNOUNCER, BLIND_SOUNDS],
     SPEED: list(LEVELS),
+    DIFFICULTY: list(DIFFICULTIES),
     "Help": ["Learn the sounds", "How to play", "About"]}
 PARENTS = {line: page for page, lines in PAGES.items() for line in lines}
+DEFAULTS = {SPEED: "regular", DIFFICULTY: "original"}
 READING = ("How to play", "About")       # pages of text, one part at a time
 NEXT_PLAY = "Press S for the next play, or C for the score."
 
@@ -66,9 +69,12 @@ HELP = [
     "beside you on or off. Escape goes back to the menu.",
     "F1 or H tells you what to do now. Press it again for the full help in "
     "your web browser.",
-    "Settings, in the main menu, has three choices. Speed opens a "
-    "menu where you can choose half, regular, 50 percent faster or super fast. The "
-    "opening announcement can be on or off. So can the sounds for blind "
+    "Settings, in the main menu, has four choices. Speed is how often the "
+    "tacklers move: half, regular, 50 percent faster or super fast.",
+    "Difficulty is how well the tacklers move. On original, every step is "
+    "toward you, as in the 1977 game. On medium some steps go any way at "
+    "all, and on easy about half do.",
+    "The opening announcement can be on or off. So can the sounds for blind "
     "players. When those are off, a game has only game sounds, for players "
     "who can see the field.",
     "Two players take turns. One plays Home and the other plays Visitor. The "
@@ -110,12 +116,13 @@ def load_setting(name):
         return True
 
 
-def load_speed():
+def load_choice(name):
+    """The saved speed or difficulty, or the default if it makes no sense."""
     try:
-        speed = json.loads(SETTINGS.read_text())["speed"]
+        line = json.loads(SETTINGS.read_text())[name.lower()]
     except (OSError, ValueError, KeyError, TypeError):
-        speed = None
-    return speed if speed in list(LEVELS) else "regular"
+        line = None
+    return line if line in PAGES[name] else DEFAULTS[name]
 
 
 def save_settings(**settings):
@@ -157,7 +164,7 @@ class App:
         self.choice = 0
         self.paused = False
         self.hear_sides = False
-        self.speed = load_speed()
+        self.chosen = {name: load_choice(name) for name in DEFAULTS}
         self.indicators = load_setting("blind_sounds")
         self.announce = load_setting("announcement")
         self.panel = "status"
@@ -214,8 +221,8 @@ class App:
             self.speaker(text, interrupt=True)
 
     def setting_text(self, name):
-        if name == SPEED:
-            return f"{SPEED}: {self.speed}"
+        if name in self.chosen:
+            return f"{name}: {self.chosen[name]}"
         on = self.announce if name == ANNOUNCER else self.indicators
         return f"{name}: " + ("on" if on else "off")
 
@@ -228,16 +235,17 @@ class App:
         self.save()
         self.say(self.setting_text(name), always=True)
 
-    def choose_speed(self, speed):
-        """Save the speed, say it, and go back to Settings."""
-        self.speed = speed
+    def pick(self, name, line):
+        """Save a speed or difficulty, say it, and go back to Settings."""
+        self.chosen[name] = line
         self.save()
-        self.page, self.choice = "Settings", PAGES["Settings"].index(SPEED)
-        self.say(f"Settings. {self.setting_text(SPEED)}", always=True)
+        self.page, self.choice = "Settings", PAGES["Settings"].index(name)
+        self.say(f"Settings. {self.setting_text(name)}", always=True)
 
     def save(self):
-        save_settings(speed=self.speed, announcement=self.announce,
-                      blind_sounds=self.indicators)
+        save_settings(
+            announcement=self.announce, blind_sounds=self.indicators,
+            **{name.lower(): line for name, line in self.chosen.items()})
 
     def say_later(self, seconds, text):
         self.pending.append([seconds, text])
@@ -532,9 +540,10 @@ class App:
             return ABOUT
         if self.page == "Learn the sounds":
             return [text for text, _ in self.learn_items()]
-        if self.page == SPEED:
-            return [line.capitalize() + ", selected" * (line == self.speed)
-                    for line in PAGES[SPEED]]
+        if self.page in self.chosen:
+            now = self.chosen[self.page]
+            return [line.capitalize() + ", selected" * (line == now)
+                    for line in PAGES[self.page]]
         return [self.setting_text(line) if self.page == "Settings" else line
                 for line in PAGES[self.page]]
 
@@ -562,20 +571,22 @@ class App:
     def choose(self, line):
         if line == "Play":
             self.start()
-        elif self.page == SPEED:
-            self.choose_speed(line)
-        elif line == SPEED:
-            self.open_page(SPEED, self.speed)
+        elif self.page in self.chosen:
+            self.pick(self.page, line)
+        elif line in self.chosen:
+            self.open_page(line, self.chosen[line])
         elif self.page == "Settings":
             self.change(line)
         else:
             self.open_page(line)
 
     def start(self):
-        self.game = Game(self.speed)
+        speed, difficulty = self.chosen[SPEED], self.chosen[DIFFICULTY]
+        self.game = Game(speed, difficulty=difficulty)
         self.page, self.panel, self.paused = "game", "status", False
         self.last_front = None
-        self.say(f"Speed: {self.speed}. " + self.status_text())
+        self.say(f"Speed: {speed}. Difficulty: {difficulty}. "
+                 + self.status_text())
 
     def pause(self, paused):
         if self.paused != paused:
