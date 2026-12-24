@@ -12,7 +12,7 @@ from game import COLUMNS, DEAD, LANES, LIVE, OVER, READY, TEAMS, Game
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
 NAME = "LED Football"
-VERSION = "1.6.3"                # keep the same as pyproject.toml
+VERSION = "1.6.4"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
 GAMES = {"Pro 1, regular speed": "Pro 1", "Pro 2, 50 percent faster": "Pro 2"}
 ANNOUNCER, BLIND_SOUNDS = "Opening announcement", "Sounds for blind players"
@@ -358,8 +358,8 @@ class App:
             if self.page in READING:
                 return ("Press Up or Down Arrow to read the other parts. "
                         + leave)
-            return ("Press Up or Down Arrow to choose, then Enter. Or click "
-                    "with the mouse. " + leave)
+            return ("Press Up or Down Arrow to choose, then Enter or Right "
+                    "Arrow. Or click with the mouse. " + leave)
         if g.state == OVER:
             return "The game is over. Press Enter for the menu."
         if g.state == DEAD:
@@ -526,7 +526,8 @@ class App:
             step = 1 if key == pygame.K_DOWN else -1
             self.choice = (self.choice + step) % len(items)
             self.say(items[self.choice])
-        elif key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+        elif key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE,
+                     pygame.K_RIGHT):
             if self.page == "Learn the sounds":
                 self.effects.play(self.learn_items()[self.choice][1])
             elif self.page in PAGES:
@@ -638,7 +639,8 @@ class App:
         else:
             self.picture.draw_list(self.screen, self.page_items(),
                                    self.choice, self.page in READING)
-            hint = ("Up and Down: move   Enter: choose   F1 or H: help   "
+            hint = ("Up and Down: move   Enter or Right: choose   "
+                    "F1 or H: help   "
                     + ("Esc: quit" if self.page == "Main menu"
                        else "Left or Esc: back"))
         if self.tip:

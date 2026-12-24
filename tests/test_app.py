@@ -190,6 +190,28 @@ def test_left_arrow_goes_back_but_never_quits(app):
     assert app.page == "Main menu" and app.running
 
 
+def test_right_arrow_works_like_enter_in_the_menus(app):
+    open_line(app)
+    app.choice = main.PAGES["Main menu"].index("Settings")
+    app.key(pygame.K_RIGHT)
+    assert app.page == "Settings"
+    app.key(pygame.K_RIGHT)
+    assert app.spoken[-1] == "Opening announcement: off"
+    open_line(app, "Help")
+    app.key(pygame.K_RIGHT)
+    assert app.page == "Learn the sounds"
+    played = []
+    app.effects = type("Channel", (), {
+        "play": lambda self, sound: played.append(sound)})()
+    app.key(pygame.K_RIGHT)
+    assert played == [app.learn_items()[0][1]]
+    open_line(app)
+    app.choice = 0
+    app.key(pygame.K_RIGHT)
+    assert app.page == "game" and app.game.state == READY
+    assert app.game.ball == 20                   # it did not also run
+
+
 def test_about_gives_the_name_and_version(app):
     open_line(app, "Help", "About")
     assert f"LED Football, version {main.VERSION}" in app.spoken[-1]
