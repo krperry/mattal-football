@@ -176,6 +176,20 @@ def test_help_pages_and_the_way_back(app):
     assert not app.running
 
 
+def test_left_arrow_goes_back_but_never_quits(app):
+    for page in main.PAGES["Help"]:
+        open_line(app, "Help", page)
+        app.key(pygame.K_LEFT)
+        assert app.page == "Help" and app.spoken[-1].endswith(page)
+    app.key(pygame.K_LEFT)
+    assert app.page == "Main menu" and app.spoken[-1].endswith("Help")
+    open_line(app, "Settings")
+    app.key(pygame.K_LEFT)
+    assert app.page == "Main menu" and app.spoken[-1].endswith("Settings")
+    app.key(pygame.K_LEFT)
+    assert app.page == "Main menu" and app.running
+
+
 def test_about_gives_the_name_and_version(app):
     open_line(app, "Help", "About")
     assert f"LED Football, version {main.VERSION}" in app.spoken[-1]

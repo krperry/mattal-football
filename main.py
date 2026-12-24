@@ -12,7 +12,7 @@ from game import COLUMNS, DEAD, LANES, LIVE, OVER, READY, TEAMS, Game
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
 NAME = "LED Football"
-VERSION = "1.6.2"                # keep the same as pyproject.toml
+VERSION = "1.6.3"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
 GAMES = {"Pro 1, regular speed": "Pro 1", "Pro 2, 50 percent faster": "Pro 2"}
 ANNOUNCER, BLIND_SOUNDS = "Opening announcement", "Sounds for blind players"
@@ -353,13 +353,13 @@ class App:
         """One sentence or two about what the player can do right now."""
         g = self.game
         if self.page != "game":
-            leave = ("closes the game" if self.page == "Main menu"
-                     else "goes back")
+            leave = ("Escape closes the game." if self.page == "Main menu"
+                     else "Left Arrow or Escape goes back.")
             if self.page in READING:
                 return ("Press Up or Down Arrow to read the other parts. "
-                        f"Escape {leave}.")
+                        + leave)
             return ("Press Up or Down Arrow to choose, then Enter. Or click "
-                    f"with the mouse. Escape {leave}.")
+                    "with the mouse. " + leave)
         if g.state == OVER:
             return "The game is over. Press Enter for the menu."
         if g.state == DEAD:
@@ -519,6 +519,9 @@ class App:
                 self.running = False
             else:
                 self.open_page(PARENTS[self.page], self.page)
+        elif key == pygame.K_LEFT:       # back, but never out of the game
+            if self.page != "Main menu":
+                self.open_page(PARENTS[self.page], self.page)
         elif key in (pygame.K_UP, pygame.K_DOWN):
             step = 1 if key == pygame.K_DOWN else -1
             self.choice = (self.choice + step) % len(items)
@@ -637,7 +640,7 @@ class App:
                                    self.choice, self.page in READING)
             hint = ("Up and Down: move   Enter: choose   F1 or H: help   "
                     + ("Esc: quit" if self.page == "Main menu"
-                       else "Esc: back"))
+                       else "Left or Esc: back"))
         if self.tip:
             self.picture.draw_tip(self.screen, self.tip)
         words = "" if self.page in READING else self.message

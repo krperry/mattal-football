@@ -44,6 +44,7 @@ it. To turn it off or back on, choose Settings in the main menu.
 - F1 or H: show and speak what to do now; press again for the full help page
 - F2: also hear the rows beside you, one in each ear
 - Escape: menu
+- Left Arrow, in the menus: go back
 
 Many laptops need Fn for the F keys, so the letters do the same jobs. You can
 also click the menu and the keys drawn on the handheld.
