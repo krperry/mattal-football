@@ -44,20 +44,25 @@ hear it again, or back on. The setting is remembered.
 - R: repeat the last message
 - F1 or H: show and speak what to do now; press again for the full help page
 - F2: also hear the rows beside you, one in each ear
-- F3 or B: sounds for blind players on or off
 - F4 or A: opening announcement on or off
 - Escape: menu
 
 Many laptops need Fn for the F keys, so the letters do the same jobs. You can
 also click the menu and the keys drawn on the handheld.
 
-## For players who can see the field
+## Choosing a game
 
-Press F3 or B, or use the menu, to turn off the sounds for blind players. Then
-you hear only the clock tick, whistles, first down beep and touchdown tune.
-There is no speech, unless a screen reader is running, which still reads the
-menus and help. The score and what to press next always show under the
-handheld. The setting is remembered.
+Pro 1 is the regular speed and Pro 2 is 50 percent faster. The menu has each
+one twice:
+
+- **With sound indicators**, for blind and visually impaired players: beeps
+  for the tacklers, extra sounds and speech.
+- **Without them**, for players who can see the field: only the clock tick,
+  whistles, first down beep and touchdown tune. There is no speech, except
+  that F1 help still goes to a screen reader if one is running.
+
+Practice has a slow defense and sound indicators. The menus always speak. The
+score and what to press next always show under the handheld.
 
 ## How to get past the line
 

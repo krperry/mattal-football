@@ -93,7 +93,7 @@ def test_pause_stops_the_defense(app):
 def test_mashing_keys_on_every_page_never_crashes(app):
     keys = [pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT,
             pygame.K_s, pygame.K_c, pygame.K_k, pygame.K_p, pygame.K_r,
-            pygame.K_F2, pygame.K_F3, pygame.K_F4, pygame.K_RETURN]
+            pygame.K_F2, pygame.K_F4, pygame.K_RETURN]
     r = random.Random(3)
     for i in range(6000):
         app.key(pygame.K_ESCAPE if i % 900 == 899 else r.choice(keys),
@@ -128,10 +128,27 @@ def test_every_list_fits_on_the_card(app):
         assert 36 + len(app.page_items()) * ROW <= CARD.h
 
 
-def test_guidance_off_leaves_only_the_original_sounds(app):
-    app.key(pygame.K_F3)
-    assert "game sounds only" in app.spoken[-1]      # the switch always speaks
+def choose(app, level, indicators):
+    app.key(pygame.K_ESCAPE)
+    lines = [m for m, g in main.GAMES.items() if g == (level, indicators)]
+    app.choice = main.MENU.index(lines[0])
+    app.key(pygame.K_RETURN)
+
+
+def test_every_speed_can_be_played_by_ear_or_by_eye(app):
+    assert set(main.GAMES.values()) == {
+        ("Practice", True), ("Pro 1", False), ("Pro 2", False),
+        ("Pro 1", True), ("Pro 2", True)}
+    for level, indicators in main.GAMES.values():
+        choose(app, level, indicators)
+        assert (app.game.level, app.indicators) == (level, indicators)
+
+
+def test_game_without_indicators_has_only_game_sounds(app):
+    app.key(pygame.K_ESCAPE)
     count, beeps, played = len(app.spoken), [], []
+    choose(app, "Pro 1", False)
+    count = len(app.spoken)
     app.beep = lambda *a: beeps.append(a)
     app.effects = type("Channel", (), {
         "play": lambda self, sound: played.append(sound)})()
@@ -149,21 +166,11 @@ def test_guidance_off_leaves_only_the_original_sounds(app):
     assert len(app.spoken) == count + 1          # menus speak
 
 
-def test_guidance_setting_is_remembered(app):
-    assert main.load_setting("guidance")
-    app.key(pygame.K_ESCAPE)
-    app.choice = main.MENU.index(main.GUIDANCE)
-    app.key(pygame.K_RETURN)
-    assert not main.load_setting("guidance")
-    app.key(pygame.K_F3)
-    assert main.load_setting("guidance")
-
-
-def test_damaged_settings_turn_guidance_on(app):
+def test_damaged_settings_turn_the_announcer_on(app):
     main.SETTINGS.parent.mkdir(parents=True, exist_ok=True)
     for text in ("", "[]", "{}"):
         main.SETTINGS.write_text(text)
-        assert main.load_setting("guidance")
+        assert main.load_setting("announcement")
 
 
 def test_menu_opens_the_right_pages(app):
@@ -209,21 +216,16 @@ def test_next_play_is_spoken_once_but_always_shown(app):
         app.key(pygame.K_s)
 
 
-def test_sighted_player_without_a_reader_hears_no_speech(app):
-    app.reader_running = lambda: False
-    app.key(pygame.K_b)                          # the same as F3
+def test_help_without_indicators_speaks_only_to_a_screen_reader(app):
+    choose(app, "Pro 1", False)
     count = len(app.spoken)
-    app.key(pygame.K_F1)
-    app.key(pygame.K_ESCAPE)
-    app.key(pygame.K_DOWN)
-    assert len(app.spoken) == count
-    app.reader_running = lambda: True            # a blind player sits down
-    app.key(pygame.K_DOWN)
-    app.key(pygame.K_F1)
-    assert len(app.spoken) == count + 2
     app.reader_running = lambda: False
-    app.key(pygame.K_b)
-    assert app.spoken[-1].endswith(": on")       # the switch always speaks
+    app.key(pygame.K_F1)
+    assert app.tip and len(app.spoken) == count
+    app.key(pygame.K_UP)
+    app.reader_running = lambda: True
+    app.key(pygame.K_F1)
+    assert len(app.spoken) == count + 1
 
 
 def test_enter_held_from_launching_does_not_start_a_game(app):
@@ -335,13 +337,11 @@ def test_f4_turns_the_announcer_off_for_good(app):
     a, spoken, played = start_app()
     run_for(a, 2)
     assert played == [] and spoken[0].startswith("LED Football")
-    assert main.load_setting("guidance")         # the other setting is kept
     a.key(pygame.K_F4)
     assert main.load_setting("announcement")
 
 
 def test_old_settings_file_still_works(app):
     main.SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    main.SETTINGS.write_text('{"guidance": false}')
-    assert not main.load_setting("guidance")
+    main.SETTINGS.write_text('{"guidance": false}')    # before 1.5
     assert main.load_setting("announcement")

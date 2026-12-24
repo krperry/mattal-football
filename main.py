@@ -11,16 +11,18 @@ import sounds
 from game import COLUMNS, DEAD, LANES, LIVE, OVER, READY, TEAMS, Game
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
-VERSION = "1.4.1"                # keep the same as pyproject.toml
+VERSION = "1.5.0"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
-LEVEL_FOR_MENU = {
-    "Practice, slow defense, best for learning by ear": "Practice",
-    "Pro 1, the original speed": "Pro 1",
-    "Pro 2, 50 percent faster": "Pro 2"}
-GUIDANCE, ANNOUNCER, LEARN, HOW, QUIT = (
-    "Sounds for blind players", "Opening announcement", "Learn the sounds",
-    "How to play", "Quit")
-MENU = [*LEVEL_FOR_MENU, GUIDANCE, ANNOUNCER, LEARN, HOW, QUIT]
+# Menu line: level, and whether the sound indicators are on.
+GAMES = {
+    "Practice, slow defense, with sound indicators": ("Practice", True),
+    "Pro 1, regular speed": ("Pro 1", False),
+    "Pro 2, 50 percent faster": ("Pro 2", False),
+    "Pro 1, regular speed, with sound indicators": ("Pro 1", True),
+    "Pro 2, 50 percent faster, with sound indicators": ("Pro 2", True)}
+ANNOUNCER, LEARN, HOW, QUIT = (
+    "Opening announcement", "Learn the sounds", "How to play", "Quit")
+MENU = [*GAMES, ANNOUNCER, LEARN, HOW, QUIT]
 NEXT_PLAY = "Press S for the next play, or C for the score."
 
 # Keys that screen reader users press for the screen reader, not the game.
@@ -31,10 +33,10 @@ READER_KEYS = CONTROL_KEYS + (
     pygame.K_INSERT, pygame.K_KP0)
 
 # Many laptops need Fn for the F keys, so letters do the same jobs.
-SAME_KEYS = {pygame.K_h: pygame.K_F1, pygame.K_b: pygame.K_F3,
-             pygame.K_a: pygame.K_F4}
+SAME_KEYS = {pygame.K_h: pygame.K_F1, pygame.K_a: pygame.K_F4}
 
-# Sounds the 1977 unit made. The rest are guidance for playing by ear.
+# Sounds the 1977 unit made. The rest are sound indicators, for
+# playing by ear.
 ORIGINAL_SOUNDS = ("charge", "whistle", "double_whistle", "tick", "ten_yards")
 # PyInstaller unpacks our files to the folder named by sys._MEIPASS.
 ASSETS = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "assets"
@@ -42,6 +44,9 @@ SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / "LED Football" \
     / "settings.json"
 
 HELP = [
+    "Choose a game with sound indicators to play by ear. It has beeps and "
+    "speech. The games without them have only game sounds, for players who "
+    "can see the field.",
     "Hear the field from the runner's position. A beep means a tackler is in "
     "your row, in front of you. High and fast means he is right next to you. "
     "Deep and slow means he is far away. Silence means nobody is in front.",
@@ -63,9 +68,6 @@ HELP = [
     "beside you on or off. Escape goes back to the menu.",
     "F1 or H tells you what to do now. Press it again for the full help in "
     "your web browser.",
-    "F3 or B turns the sounds for blind players off and on. When they are "
-    "off, there are only game sounds, and only a screen reader speaks the "
-    "menus.",
     "F4 or A turns the opening announcement off and on.",
     "Two players take turns. One plays Home and the other plays Visitor. The "
     "computer always plays defense. Alone, you can play both teams.",
@@ -111,7 +113,8 @@ class App:
     def __init__(self, speak=None, reader=lambda: True):
         pygame.mixer.pre_init(sounds.RATE, -16, 2, 256)
         pygame.init()
-        height = min(HEIGHT, int(pygame.display.Info().current_h * 0.86))
+        desktop = pygame.display.get_desktop_sizes()[0]
+        height = min(HEIGHT, int(desktop[1] * 0.86))
         self.window = pygame.display.set_mode(
             (height * WIDTH // HEIGHT, height), pygame.RESIZABLE)
         self.screen = pygame.Surface((WIDTH, HEIGHT))
@@ -137,7 +140,7 @@ class App:
         self.choice = 0
         self.paused = False
         self.hear_sides = False
-        self.guidance = load_setting("guidance")
+        self.indicators = True           # set by the game that is chosen
         self.announce = load_setting("announcement")
         self.panel = "status"
         self.message = ""
@@ -179,46 +182,34 @@ class App:
     def say(self, text, always=False, reader=False):
         """Show a message, and speak it if this player wants speech.
 
-        With the sounds for blind players off, a game is silent, but menus
-        and help (reader=True) still go to a screen reader if one is running.
+        The menus always speak. A game without sound indicators is silent,
+        but its help (reader=True) goes to a screen reader if one is running.
         """
         self.pending.clear()
         self.message = text
         self.speak(text, always, reader)
 
     def speak(self, text, always=False, reader=False):
-        reader = reader or self.page != "game"
-        if (self.guidance or always or (reader and self.reader_running())):
+        if (self.page != "game" or self.indicators or always
+                or (reader and self.reader_running())):
             self.speaker(text, interrupt=True)
-
-    def guidance_text(self):
-        return f"{GUIDANCE}: " + (
-            "on" if self.guidance else "off, game sounds only")
 
     def announcer_text(self):
         return f"{ANNOUNCER}: " + ("on" if self.announce else "off")
 
     def save(self):
-        save_settings(guidance=self.guidance, announcement=self.announce)
+        save_settings(announcement=self.announce)
 
     def toggle_announcement(self):
         self.announce = not self.announce
         self.save()
         self.say(self.announcer_text(), always=True)
 
-    def toggle_guidance(self):
-        self.guidance = not self.guidance
-        self.save()
-        self.front.stop()
-        self.side.stop()
-        self.last_front = None
-        self.say(self.guidance_text(), always=True)
-
     def say_later(self, seconds, text):
         self.pending.append([seconds, text])
 
     def play(self, name):
-        if self.guidance or name in ORIGINAL_SOUNDS:
+        if self.indicators or name in ORIGINAL_SOUNDS:
             self.effects.play(self.sounds[name])
 
     def lane_volume(self, offset, level):
@@ -321,7 +312,7 @@ class App:
                 sound, wait = "charge", 1.35
                 texts.append(f"{kind.capitalize()}, {TEAMS[event[1]]}!")
             elif kind == "punt":
-                if self.guidance:
+                if self.indicators:
                     self.play("kick")
                     self.effects.queue(self.sounds["double_whistle"])
                 else:
@@ -436,8 +427,6 @@ class App:
         elif key == pygame.K_F1:
             self.show_help()
             return
-        elif key == pygame.K_F3:
-            self.toggle_guidance()
         elif key == pygame.K_r:
             self.say(self.message)
         elif self.page == "game":
@@ -487,9 +476,8 @@ class App:
 
     def page_items(self):
         if self.page == "menu":
-            now = {GUIDANCE: self.guidance_text(),
-                   ANNOUNCER: self.announcer_text()}
-            return [now.get(item, item) for item in MENU]
+            return [self.announcer_text() if item == ANNOUNCER else item
+                    for item in MENU]
         if self.page == "help":
             return HELP
         return [text for text, _ in self.learn_items()]
@@ -513,10 +501,8 @@ class App:
 
     def choose(self):
         item = MENU[self.choice]
-        if item in LEVEL_FOR_MENU:
-            self.start(LEVEL_FOR_MENU[item])
-        elif item == GUIDANCE:
-            self.toggle_guidance()
+        if item in GAMES:
+            self.start(*GAMES[item])
         elif item == ANNOUNCER:
             self.toggle_announcement()
         elif item == LEARN:
@@ -530,8 +516,9 @@ class App:
         else:
             self.running = False
 
-    def start(self, level):
+    def start(self, level, indicators):
         self.game = Game(level)
+        self.indicators = indicators
         self.page, self.panel, self.paused = "game", "status", False
         self.last_front = None
         self.say(f"{level}. " + self.status_text())
@@ -550,7 +537,7 @@ class App:
         elif key == pygame.K_p:
             if g.state != OVER:
                 self.pause(not self.paused)
-        elif key == pygame.K_F2:
+        elif key == pygame.K_F2 and self.indicators:
             self.hear_sides = not self.hear_sides
             self.say("Side rows " + ("on." if self.hear_sides else "off."))
         elif self.paused:
@@ -575,7 +562,7 @@ class App:
                 return
             if key in (pygame.K_UP, pygame.K_DOWN):
                 direction = -1 if key == pygame.K_UP else 1
-                if shift and self.guidance:
+                if shift and self.indicators:
                     self.listen(direction)
                 else:
                     g.dodge(direction)
@@ -583,7 +570,7 @@ class App:
                 g.kick()
             else:
                 ahead = (key == pygame.K_RIGHT) == (g.team == 0)
-                if shift and self.guidance:
+                if shift and self.indicators:
                     self.listen_along(ahead)
                 elif ahead:
                     g.forward()
@@ -606,7 +593,7 @@ class App:
             return
         self.game.update(seconds)
         self.handle_events()
-        if self.guidance and self.game.state in (READY, LIVE):
+        if self.indicators and self.game.state in (READY, LIVE):
             self.update_radar(seconds)
 
     # ---- picture ---------------------------------------------------------
@@ -624,8 +611,7 @@ class App:
             pressed = self.pressed[1] if self.pressed[0] > 0 else None
             self.picture.draw_game(self.screen, self.game, self.panel,
                                    self.blink, pressed)
-            hint = ("P: pause   F1 or H: help   F3 or B: sounds for blind "
-                    "players   Esc: menu")
+            hint = "P: pause   F1 or H: help   Esc: menu"
         else:
             self.picture.draw_list(self.screen, self.page_items(),
                                    self.choice, self.page == "help")
@@ -679,7 +665,7 @@ def self_test(path):
     def check_app():
         app = App(speak=lambda text, interrupt=True: None)
         app.draw()
-        app.start("Pro 1")
+        app.start("Pro 1", True)
         app.draw()
         return f"{len(app.sounds) + len(app.beeps)} sounds"
 
