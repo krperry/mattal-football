@@ -90,7 +90,7 @@ def test_pause_stops_the_defense(app):
 def test_mashing_keys_on_every_page_never_crashes(app):
     keys = [pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT,
             pygame.K_s, pygame.K_c, pygame.K_k, pygame.K_p, pygame.K_r,
-            pygame.K_F2, pygame.K_F3, pygame.K_RETURN]
+            pygame.K_F2, pygame.K_F3, pygame.K_F4, pygame.K_RETURN]
     r = random.Random(3)
     for i in range(6000):
         app.key(pygame.K_ESCAPE if i % 900 == 899 else r.choice(keys),
@@ -146,20 +146,20 @@ def test_guidance_off_leaves_only_the_original_sounds(app):
 
 
 def test_guidance_setting_is_remembered(app):
-    assert main.load_guidance()
+    assert main.load_setting("guidance")
     app.key(pygame.K_ESCAPE)
     app.choice = 3
     app.key(pygame.K_RETURN)
-    assert not main.load_guidance()
+    assert not main.load_setting("guidance")
     app.key(pygame.K_F3)
-    assert main.load_guidance()
+    assert main.load_setting("guidance")
 
 
 def test_damaged_settings_turn_guidance_on(app):
     main.SETTINGS.parent.mkdir(parents=True, exist_ok=True)
     for text in ("", "[]", "{}"):
         main.SETTINGS.write_text(text)
-        assert main.load_guidance()
+        assert main.load_setting("guidance")
 
 
 def test_menu_opens_the_right_pages(app):
@@ -186,3 +186,54 @@ def test_help_page_links_all_lead_somewhere():
     ids = set(re.findall(r'id="([^"]+)"', page))
     links = re.findall(r'href="#([^"]+)"', page)
     assert links and set(links) <= ids
+
+
+def start_app():
+    spoken, played = [], []
+    a = App(speak=lambda text, interrupt=True: spoken.append(text))
+    a.busy = True
+    a.effects = type("Channel", (), {
+        "play": lambda self, sound: played.append(sound),
+        "get_busy": lambda self: a.busy})()
+    return a, spoken, played
+
+
+def run_for(a, seconds):
+    for _ in range(int(seconds * 50)):
+        a.update(0.02)
+
+
+def test_announcer_plays_first_then_the_menu_speaks(app):
+    a, spoken, played = start_app()
+    assert spoken == [] and played == []
+    run_for(a, 2)
+    assert played == [a.welcome] and spoken == []
+    a.busy = False
+    run_for(a, 1)
+    assert len(spoken) == 1 and spoken[0].startswith("LED Football")
+
+
+def test_any_key_skips_the_announcer(app):
+    a, spoken, played = start_app()
+    a.key(pygame.K_DOWN)
+    run_for(a, 2)
+    assert played == [] and len(spoken) == 1
+
+
+def test_f4_turns_the_announcer_off_for_good(app):
+    app.key(pygame.K_F4)
+    assert "announcement off" in app.spoken[-1]
+    a, spoken, played = start_app()
+    assert spoken[0].startswith("LED Football")
+    run_for(a, 2)
+    assert played == []
+    assert main.load_setting("guidance")         # the other setting is kept
+    a.key(pygame.K_F4)
+    assert main.load_setting("announcement")
+
+
+def test_old_settings_file_still_works(app):
+    main.SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    main.SETTINGS.write_text('{"guidance": false}')
+    assert not main.load_setting("guidance")
+    assert main.load_setting("announcement")

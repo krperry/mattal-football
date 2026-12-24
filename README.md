@@ -13,6 +13,12 @@ The first run installs what it needs.
 It speaks through JAWS, NVDA or another running screen reader, and uses
 Windows speech if there is none.
 
+## Opening announcement
+
+An announcer welcomes you each time the game starts and tells you the main
+keys. Press any key to skip it. Press F4 to turn it off, so you do not hear
+it again, or back on. The setting is remembered.
+
 ## What you hear
 
 - A beep means a tackler is in your row, in front of you.
@@ -39,6 +45,7 @@ Windows speech if there is none.
 - F1: open the full help page in your web browser
 - F2: also hear the rows beside you, one in each ear
 - F3: guidance on or off
+- F4: opening announcement on or off
 - Escape: menu
 
 You can also click the keys drawn on the handheld.
@@ -99,7 +106,7 @@ Setup is not in `C:\tools\Inno Setup 6`, change the path in `build.ps1`.
 - `sounds.py`: every sound, made from square waves
 - `main.py`: keys, speech and sound playback
 - `picture.py`: draws the handheld
-- `assets/`: the help page
+- `assets/`: the help page and the recorded opening announcement
 - `tests/`: run with `uv run pytest`
 
 This is a fan-made game and is not connected with Mattel.

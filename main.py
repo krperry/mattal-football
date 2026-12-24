@@ -48,6 +48,7 @@ HELP = [
     "F3 turns guidance off and on. With guidance off, a game has no speech "
     "and only the sounds the original made, for players who can see the "
     "field. The menus always speak.",
+    "F4 turns the opening announcement off and on.",
     "Two players take turns. One plays Home and the other plays Visitor. The "
     "computer always plays defense. Alone, you can play both teams.",
 ]
@@ -63,17 +64,18 @@ def make_speaker():
         return lambda text, interrupt=True: print(text)
 
 
-def load_guidance():
+def load_setting(name):
+    """Settings are on until the player turns them off."""
     try:
-        return bool(json.loads(SETTINGS.read_text())["guidance"])
-    except (OSError, ValueError, KeyError, TypeError):
+        return bool(json.loads(SETTINGS.read_text()).get(name, True))
+    except (OSError, ValueError, AttributeError):
         return True
 
 
-def save_guidance(on):
+def save_settings(**settings):
     try:
         SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-        SETTINGS.write_text(json.dumps({"guidance": on}))
+        SETTINGS.write_text(json.dumps(settings))
     except OSError:
         pass                             # it still works for this session
 
@@ -107,7 +109,8 @@ class App:
         self.choice = 0
         self.paused = False
         self.hear_sides = False
-        self.guidance = load_guidance()
+        self.guidance = load_setting("guidance")
+        self.announce = load_setting("announcement")
         self.panel = "status"
         self.message = ""
         self.pending = []                # [seconds left, text]
@@ -116,8 +119,30 @@ class App:
         self.side_turn = -1
         self.blink = 0.0
         self.running = True
+        # The announcer waits a moment, so the screen reader can say the
+        # window title first. The menu speaks when the announcer is done.
+        self.welcome = pygame.mixer.Sound(str(ASSETS / "welcome.wav"))
+        self.welcome_wait = 1.5
+        self.welcoming = self.announce
+        if not self.welcoming:
+            self.greet()
+
+    def greet(self):
         self.say("LED Football. Use Up and Down Arrow, then Enter. "
                  + MENU[0])
+
+    def stop_welcome(self):
+        self.welcoming = False
+        self.welcome.stop()
+
+    def update_welcome(self, seconds):
+        if self.welcome_wait > 0:
+            self.welcome_wait -= seconds
+            if self.welcome_wait <= 0:
+                self.effects.play(self.welcome)
+        elif not self.effects.get_busy():
+            self.welcoming = False
+            self.greet()
 
     # ---- speech and sound ------------------------------------------------
     def say(self, text, always=False):
@@ -132,9 +157,19 @@ class App:
                 if self.guidance else
                 "Guidance off: original sounds only")
 
+    def save(self):
+        save_settings(guidance=self.guidance, announcement=self.announce)
+
+    def toggle_announcement(self):
+        self.announce = not self.announce
+        self.save()
+        self.say("Opening announcement " + (
+            "on. You will hear it the next time you start the game."
+            if self.announce else "off."), always=True)
+
     def toggle_guidance(self):
         self.guidance = not self.guidance
-        save_guidance(self.guidance)
+        self.save()
         self.front.stop()
         self.side.stop()
         self.last_front = None
@@ -273,7 +308,10 @@ class App:
         name = {pygame.K_LEFT: "run", pygame.K_RIGHT: "run"}.get(
             key, pygame.key.name(key))
         self.pressed = [0.15, name]
-        if key == pygame.K_F1:
+        self.stop_welcome()              # any key cuts the announcer off
+        if key == pygame.K_F4:
+            self.toggle_announcement()
+        elif key == pygame.K_F1:
             self.open_help()
         elif key == pygame.K_F3:
             self.toggle_guidance()
@@ -414,6 +452,8 @@ class App:
 
     # ---- time ------------------------------------------------------------
     def update(self, seconds):
+        if self.welcoming:
+            self.update_welcome(seconds)
         for item in list(self.pending):
             item[0] -= seconds
             if item[0] <= 0 and item in self.pending:
@@ -464,6 +504,8 @@ class App:
                 if event.type == pygame.QUIT:
                     self.running = False
                 elif event.type == pygame.KEYDOWN:
+                    if event.mod & pygame.KMOD_ALT:
+                        continue         # Alt+F4 closes, Alt+Tab switches
                     self.key(event.key, bool(event.mod & pygame.KMOD_SHIFT))
                 elif event.type == pygame.MOUSEBUTTONDOWN:
                     if event.button == 1:
@@ -498,6 +540,8 @@ def self_test(path):
 
     check("game", check_app)
     check("help page", (ASSETS / "help.html").stat)
+    check("announcement", lambda: pygame.mixer.Sound(
+        str(ASSETS / "welcome.wav")).get_length())
     check("sound device", lambda: pygame.mixer.get_init() or 1 / 0)
     try:
         import accessible_output2
