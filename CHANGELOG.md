@@ -3,6 +3,14 @@
 The version is in `main.py` and `pyproject.toml`, and a test checks that they
 match. Changes before 1.9.0 are in the Git history.
 
+## 1.10.0, 24 December 2026
+
+- A new opening announcement, with stadium drums, a crowd and a kickoff
+- The script that makes it
+- Pressing Enter, Space, Right Arrow or Escape during the opening announcement
+  now only skips it, and then the main menu speaks. Before, Enter also chose
+  the first line of a menu that you had not heard.
+
 ## 1.9.0, 24 December 2026
 
 The first release on GitHub.

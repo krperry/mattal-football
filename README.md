@@ -22,7 +22,17 @@ Windows speech if there is none.
 ## Opening announcement
 
 An announcer welcomes you each time the game starts. Press any key to skip
-it. To turn it off or back on, choose Settings in the main menu.
+it. To turn it off or back on, choose Settings in the main menu. Its words are
+in `make_announcement.py`, which made `assets/welcome.wav`:
+
+    uv run make_announcement.py
+
+That uses Windows speech. To use a better voice, record the words and the last
+line as two 16-bit WAV files:
+
+    uv run make_announcement.py --voice words.wav --call shout.wav
+
+The drums, crowd and kickoff are made by the script.
 
 ## What you hear
 
@@ -145,7 +155,8 @@ always leads to the newest. You need the
 - `sounds.py`: every sound, made from square waves
 - `main.py`: keys, speech and sound playback
 - `picture.py`: draws the handheld
-- `assets/`: the help page and the recorded opening announcement
+- `make_announcement.py`: makes the opening announcement
+- `assets/`: the help page and the opening announcement
 - `tests/`: run with `uv run pytest`
 
 This is a fan-made game and is not connected with Mattel.

@@ -23,6 +23,7 @@ def app(tmp_path, monkeypatch):
     a = App(speak=lambda text, interrupt=True: spoken.append(text))
     a.spoken = spoken
     a.deaf = 0
+    a.stop_welcome()
     a.key(pygame.K_RETURN)
     return a
 
@@ -425,6 +426,21 @@ def test_any_key_skips_the_announcer(app):
     a.key(pygame.K_DOWN)
     run_for(a, 2)
     assert played == [] and len(spoken) == 1
+
+
+@pytest.mark.parametrize("key", [pygame.K_RETURN, pygame.K_KP_ENTER,
+                                 pygame.K_SPACE, pygame.K_RIGHT,
+                                 pygame.K_ESCAPE])
+def test_skipping_the_announcer_leads_to_the_menu(app, key):
+    a, spoken, played = start_app()
+    run_for(a, 2)
+    a.key(key)
+    assert a.page == "Main menu" and not a.welcoming
+    run_for(a, 1)
+    assert len(spoken) == 1
+    assert spoken[0].startswith("LED Football")
+    a.key(pygame.K_DOWN)                 # the next key works in the menu
+    assert a.choice == 1
 
 
 def test_control_at_startup_does_not_silence_the_game(app):

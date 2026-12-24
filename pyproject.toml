@@ -1,6 +1,6 @@
 [project]
 name = "mattal-football"
-version = "1.9.0"
+version = "1.10.0"
 description = "Accessible 1977-style LED football game"
 requires-python = ">=3.10"
 dependencies = [
