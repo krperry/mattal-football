@@ -137,9 +137,10 @@ def open_line(app, *lines):
         app.key(pygame.K_RETURN)
 
 
-def test_main_menu_has_only_four_lines(app):
+def test_main_menu_has_three_games_settings_and_help(app):
     open_line(app)
-    assert app.page_items() == ["Pro 1, regular speed",
+    assert app.page_items() == ["Half speed, for learning",
+                                "Pro 1, regular speed",
                                 "Pro 2, 50 percent faster",
                                 "Settings", "Help"]
     for line, level in main.GAMES.items():

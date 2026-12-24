@@ -157,6 +157,7 @@ def test_quarter_is_150_seconds_and_game_ends():
 
 def test_pro_2_is_fifty_percent_faster():
     assert LEVELS["Pro 1"] / LEVELS["Pro 2"] == pytest.approx(1.5)
+    assert LEVELS["Half speed"] == 2 * LEVELS["Pro 1"]
 
 
 def test_pitch_is_higher_when_closer():

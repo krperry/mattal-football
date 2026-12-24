@@ -15,8 +15,8 @@ QUARTER_SECONDS = 150  # a 15 minute quarter lasts 2 1/2 real minutes
 TEAMS = ("Home", "Visitor")
 
 # Seconds between defensive moves. Pro 1 is timed from video of a real unit,
-# and the manual says Pro 2 is 50 percent faster.
-LEVELS = {"Pro 1": 0.5, "Pro 2": 0.5 / 1.5}
+# and the manual says Pro 2 is 50 percent faster. Half speed is our addition.
+LEVELS = {"Half speed": 1.0, "Pro 1": 0.5, "Pro 2": 0.5 / 1.5}
 
 # (lane, column) of the five tacklers, as seen on a real unit: three across
 # the line, one behind them, and the "safety man" at the far end.

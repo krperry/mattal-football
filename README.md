@@ -52,6 +52,7 @@ also click the menu and the keys drawn on the handheld.
 
 ## The menu
 
+- **Half speed:** half as fast as Pro 1, for learning
 - **Pro 1:** regular speed
 - **Pro 2:** 50 percent faster
 - **Settings:** the opening announcement and the sounds for blind players.
@@ -78,7 +79,8 @@ run through a row that goes silent.
 - Four quarters of 15 game minutes, each 2 1/2 real minutes. The clock runs
   only during a play.
 - A kick goes 1 to 65 yards. The computer decides punt or field goal.
-- Pro 2 defense is 50 percent faster than Pro 1.
+- Pro 2 defense is 50 percent faster than Pro 1. Half speed is an addition
+  that the original did not have.
 - Two players take turns on offense. The computer plays defense.
 
 Manual: <https://archive.org/details/manuals-handheld-games-Mattel-Football>

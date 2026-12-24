@@ -12,9 +12,12 @@ from game import COLUMNS, DEAD, LANES, LIVE, OVER, READY, TEAMS, Game
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
 NAME = "LED Football"
-VERSION = "1.6.4"                # keep the same as pyproject.toml
+VERSION = "1.7.0"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
-GAMES = {"Pro 1, regular speed": "Pro 1", "Pro 2, 50 percent faster": "Pro 2"}
+GAMES = {
+    "Half speed, for learning": "Half speed",
+    "Pro 1, regular speed": "Pro 1",
+    "Pro 2, 50 percent faster": "Pro 2"}
 ANNOUNCER, BLIND_SOUNDS = "Opening announcement", "Sounds for blind players"
 # Each menu page and its lines. A line named after a page opens that page.
 PAGES = {
