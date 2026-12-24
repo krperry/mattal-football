@@ -12,7 +12,7 @@ from game import COLUMNS, DEAD, LANES, LEVELS, LIVE, OVER, READY, TEAMS, Game
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
 NAME = "LED Football"
-VERSION = "1.8.0"                # keep the same as pyproject.toml
+VERSION = "1.8.1"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
 SPEED, ANNOUNCER, BLIND_SOUNDS = (
     "Speed", "Opening announcement", "Sounds for blind players")
@@ -20,6 +20,7 @@ SPEED, ANNOUNCER, BLIND_SOUNDS = (
 PAGES = {
     "Main menu": ["Play", "Settings", "Help"],
     "Settings": [SPEED, ANNOUNCER, BLIND_SOUNDS],
+    SPEED: list(LEVELS),
     "Help": ["Learn the sounds", "How to play", "About"]}
 PARENTS = {line: page for page, lines in PAGES.items() for line in lines}
 READING = ("How to play", "About")       # pages of text, one part at a time
@@ -65,8 +66,8 @@ HELP = [
     "beside you on or off. Escape goes back to the menu.",
     "F1 or H tells you what to do now. Press it again for the full help in "
     "your web browser.",
-    "Settings, in the main menu, has three choices. Press Enter to change "
-    "one. Speed can be half, regular, 50 percent faster or super fast. The "
+    "Settings, in the main menu, has three choices. Speed opens a "
+    "menu where you can choose half, regular, 50 percent faster or super fast. The "
     "opening announcement can be on or off. So can the sounds for blind "
     "players. When those are off, a game has only game sounds, for players "
     "who can see the field.",
@@ -219,17 +220,24 @@ class App:
         return f"{name}: " + ("on" if on else "off")
 
     def change(self, name):
-        """Change a setting, save it, and always say the result."""
-        if name == SPEED:
-            speeds = list(LEVELS)
-            self.speed = speeds[(speeds.index(self.speed) + 1) % len(speeds)]
-        elif name == ANNOUNCER:
+        """Switch a setting on or off, save it, and always say the result."""
+        if name == ANNOUNCER:
             self.announce = not self.announce
         else:
             self.indicators = not self.indicators
+        self.save()
+        self.say(self.setting_text(name), always=True)
+
+    def choose_speed(self, speed):
+        """Save the speed, say it, and go back to Settings."""
+        self.speed = speed
+        self.save()
+        self.page, self.choice = "Settings", PAGES["Settings"].index(SPEED)
+        self.say(f"Settings. {self.setting_text(SPEED)}", always=True)
+
+    def save(self):
         save_settings(speed=self.speed, announcement=self.announce,
                       blind_sounds=self.indicators)
-        self.say(self.setting_text(name), always=True)
 
     def say_later(self, seconds, text):
         self.pending.append([seconds, text])
@@ -524,6 +532,9 @@ class App:
             return ABOUT
         if self.page == "Learn the sounds":
             return [text for text, _ in self.learn_items()]
+        if self.page == SPEED:
+            return [line.capitalize() + ", selected" * (line == self.speed)
+                    for line in PAGES[SPEED]]
         return [self.setting_text(line) if self.page == "Settings" else line
                 for line in PAGES[self.page]]
 
@@ -551,6 +562,10 @@ class App:
     def choose(self, line):
         if line == "Play":
             self.start()
+        elif self.page == SPEED:
+            self.choose_speed(line)
+        elif line == SPEED:
+            self.open_page(SPEED, self.speed)
         elif self.page == "Settings":
             self.change(line)
         else:

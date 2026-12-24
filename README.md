@@ -53,9 +53,9 @@ also click the menu and the keys drawn on the handheld.
 ## The menu
 
 - **Play:** start a game
-- **Settings:** press Enter to change one. The game remembers your choices.
-  - Speed: half, regular, 50 percent faster or super fast. It starts on
-    regular.
+- **Settings:** the game remembers your choices.
+  - Speed: opens a menu with half, regular, 50 percent faster and
+    super fast. It starts on regular.
   - Opening announcement: on or off. It starts on.
   - Sounds for blind players: on or off. It starts on.
 - **Help:** learn the sounds, how to play, and about, which gives the version

@@ -142,17 +142,31 @@ def test_main_menu_has_play_settings_and_help(app):
     assert app.page_items() == ["Play", "Settings", "Help"]
 
 
-def test_speed_starts_regular_and_is_remembered(app):
+def test_speed_menu_starts_on_regular_and_is_remembered(app):
     assert app.game.level == "regular"
     open_line(app, "Settings")
     assert app.page_items()[0] == "Speed: regular"
-    for speed in ("50 percent faster", "super fast", "half", "regular"):
-        open_line(app, "Settings", main.SPEED)
-        assert app.spoken[-1] == f"Speed: {speed}"
+    app.key(pygame.K_RETURN)
+    assert app.page_items() == ["Half", "Regular, selected",
+                                "50 percent faster", "Super fast"]
+    assert app.spoken[-1] == "Speed. Regular, selected"
+    for speed in main.LEVELS:
+        open_line(app, "Settings", main.SPEED, speed)
+        assert app.page == "Settings" and app.choice == 0
+        assert app.spoken[-1] == f"Settings. Speed: {speed}"
         assert App(speak=lambda text, interrupt=True: None).speed == speed
         open_line(app, "Play")
         assert app.game.level == speed
         assert app.spoken[-1].startswith(f"Speed: {speed}. Home ball")
+
+
+def test_leaving_the_speed_menu_changes_nothing(app):
+    for key in (pygame.K_LEFT, pygame.K_ESCAPE):
+        open_line(app, "Settings", main.SPEED)
+        app.key(pygame.K_DOWN)
+        app.key(key)
+        assert app.page == "Settings" and app.speed == "regular"
+        assert app.spoken[-1] == "Settings. Speed: regular"
 
 
 def test_damaged_speed_setting_is_regular(app):
@@ -212,7 +226,10 @@ def test_right_arrow_works_like_enter_in_the_menus(app):
     app.key(pygame.K_RIGHT)
     assert app.page == "Settings"
     app.key(pygame.K_RIGHT)
-    assert app.spoken[-1] == "Speed: 50 percent faster"
+    assert app.page == main.SPEED
+    app.key(pygame.K_DOWN)
+    app.key(pygame.K_RIGHT)
+    assert app.spoken[-1] == "Settings. Speed: 50 percent faster"
     open_line(app, "Help")
     app.key(pygame.K_RIGHT)
     assert app.page == "Learn the sounds"
