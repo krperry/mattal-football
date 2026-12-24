@@ -11,7 +11,7 @@ import sounds
 from game import COLUMNS, DEAD, LANES, LIVE, OVER, READY, TEAMS, Game
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
-VERSION = "1.5.0"                # keep the same as pyproject.toml
+VERSION = "1.5.1"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
 # Menu line: level, and whether the sound indicators are on.
 GAMES = {
