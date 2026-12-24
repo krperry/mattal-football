@@ -6,7 +6,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import sounds
-from game import COLUMNS, DEAD, LEVELS, LIVE, OVER, READY, Game, line_up
+from game import COLUMNS, DEAD, FORMATION, LEVELS, LIVE, OVER, READY, Game
 
 
 def new(**kw):
@@ -34,13 +34,25 @@ def test_nothing_moves_until_first_key():
     assert g.clock == 15 and g.tacklers == before
 
 
-def test_line_up_never_blocks_a_whole_column():
-    for seed in range(300):
-        spots = line_up(random.Random(seed))
-        columns = [c for _, c in spots]
-        assert len({tuple(s) for s in spots}) == 5
-        assert min(columns) >= 3 and max(columns) >= 7
-        assert all(columns.count(c) < 3 for c in columns)
+def test_tacklers_line_up_like_the_original():
+    assert sorted(new().tacklers) == sorted(list(p) for p in FORMATION)
+
+
+def test_blocked_tackler_means_nobody_moves():
+    g = new()
+    g.tacklers = [[1, 1], [1, 2]]
+    g.rng.randrange = lambda n: 1
+    g._move_a_tackler()
+    assert g.tacklers == [[1, 1], [1, 2]]
+
+
+def test_beep_on_crossing_ten_yards():
+    g = new()
+    clear_field(g)
+    for _ in range(12):
+        g.forward()
+    assert names(g).count("ten yards") == 1
+    assert names(g).index("ten yards") == 10
 
 
 def test_distance_ahead_and_silence():

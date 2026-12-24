@@ -4,21 +4,15 @@ import sys
 import pygame
 
 import sounds
-from game import COLUMNS, DEAD, LANES, LEVELS, LIVE, OVER, READY, TEAMS, Game
+from game import COLUMNS, DEAD, LANES, LIVE, OVER, READY, TEAMS, Game
+from picture import HEIGHT, KEYS, WIDTH, Picture
 
-WIDTH, HEIGHT = 1000, 620
-CASE, PANEL = (232, 226, 208), (34, 110, 62)
-SCREEN, LINE = (24, 6, 8), (70, 24, 26)
-BRIGHT, DIM, UNLIT = (255, 60, 50), (165, 26, 24), (48, 12, 14)
-INK, WHITE = (30, 30, 30), (255, 255, 255)
-SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc",
-            "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg",
-            "9": "abcdfg"}
 ORDINALS = ("First", "Second", "Third", "Fourth")
-MENU = ["Pro 1, normal defense", "Pro 2, defense 50 percent faster",
-        "Practice, defense at half speed", "Learn the sounds",
+MENU = ["Practice, slow defense, best for learning by ear",
+        "Pro 1, the original speed", "Pro 2, 50 percent faster",
+        "Learn the sounds",
         "How to play", "Quit"]
-LEVEL_FOR_MENU = ("Pro 1", "Pro 2", "Practice")
+LEVEL_FOR_MENU = ("Practice", "Pro 1", "Pro 2")
 
 HELP = [
     "Hear the field from the runner's position. A beep means a tackler is in "
@@ -30,6 +24,9 @@ HELP = [
     "means you are at the sideline.",
     "Hold Shift with Up or Down Arrow to listen to that row without moving. "
     "A soft tick means nobody is there.",
+    "Three tacklers start in a wall across all three rows, so running "
+    "straight ahead gains only 2 yards. Move up and down first. That pulls "
+    "the wall apart. Then run through a row that goes silent.",
     "After every play press S for status, or C for the score. Either one "
     "sets up the next play. The play starts when you first move.",
     "K kicks, on fourth down only. The computer decides between a punt and "
@@ -55,22 +52,25 @@ class App:
     def __init__(self, speak=None):
         pygame.mixer.pre_init(sounds.RATE, -16, 2, 256)
         pygame.init()
-        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+        height = min(HEIGHT, int(pygame.display.Info().current_h * 0.86))
+        self.window = pygame.display.set_mode(
+            (height * WIDTH // HEIGHT, height), pygame.RESIZABLE)
+        self.screen = pygame.Surface((WIDTH, HEIGHT))
         pygame.display.set_caption("LED Football")
         pygame.key.set_repeat()          # one press is one yard
-        self.font = pygame.font.Font(None, 30)
-        self.small = pygame.font.Font(None, 25)
+        self.picture = Picture()
+        self.pressed = [0.0, None]       # key to light up, and how long
         self.speaker = speak or make_speaker()
 
         def load(wave):
             return pygame.sndarray.make_sound(sounds.to_pcm(wave))
         self.sounds = {n: load(getattr(sounds, n)()) for n in (
             "charge", "whistle", "double_whistle", "step", "sideline",
-            "clear", "kick")}
+            "clear", "kick", "tick", "ten_yards")}
         self.beeps = [load(sounds.defender(d)) for d in range(COLUMNS)]
-        pygame.mixer.set_reserved(3)
-        self.front, self.side, self.effects = (
-            pygame.mixer.Channel(i) for i in range(3))
+        pygame.mixer.set_reserved(4)
+        self.front, self.side, self.effects, self.clock_channel = (
+            pygame.mixer.Channel(i) for i in range(4))
 
         self.game = None
         self.page = "menu"               # menu, learn, help or game
@@ -168,6 +168,10 @@ class App:
             kind = event[0]
             if kind == "step":
                 self.play("step")
+            elif kind == "tick":
+                self.clock_channel.play(self.sounds["tick"])
+            elif kind == "ten yards":
+                self.play("ten_yards")
             elif kind == "sideline":
                 self.play("sideline")
             elif kind == "no kick":
@@ -208,12 +212,28 @@ class App:
 
     # ---- keys ------------------------------------------------------------
     def key(self, key, shift=False):
+        name = {pygame.K_LEFT: "run", pygame.K_RIGHT: "run"}.get(
+            key, pygame.key.name(key))
+        self.pressed = [0.15, name]
         if key == pygame.K_r:
             self.say(self.message)
         elif self.page == "game":
             self.game_key(key, shift)
         else:
             self.menu_key(key)
+
+    def click(self, position):
+        """Let the mouse press the keys drawn on the handheld."""
+        area = self.picture_area()
+        if self.page != "game" or not area.collidepoint(position):
+            return
+        x = (position[0] - area.x) * WIDTH // area.w
+        y = (position[1] - area.y) * HEIGHT // area.h
+        for name, (rect, _, _) in KEYS.items():
+            if rect.collidepoint(x, y):
+                if name == "run":
+                    name = "right" if self.game.team == 0 else "left"
+                self.key(pygame.key.key_code(name))
 
     def to_menu(self):
         self.page, self.choice, self.game = "menu", 0, None
@@ -225,6 +245,8 @@ class App:
                  for d in range(1, COLUMNS)]
         names = (("Your step", "step"), ("Sideline", "sideline"),
                  ("Listened to a row and it is clear", "clear"),
+                 ("Clock ticking during a play", "tick"),
+                 ("You made the first down", "ten_yards"),
                  ("Tackled", "whistle"),
                  ("Lost the ball", "double_whistle"),
                  ("Kick", "kick"),
@@ -332,6 +354,7 @@ class App:
             if item[0] <= 0 and item in self.pending:
                 self.say(item[1])
         self.blink = max(0.0, self.blink - seconds)
+        self.pressed[0] -= seconds
         if self.page != "game" or self.paused:
             return
         self.game.update(seconds)
@@ -340,118 +363,33 @@ class App:
             self.update_radar(seconds)
 
     # ---- picture ---------------------------------------------------------
-    def text(self, text, x, y, color=INK, font=None, center=False):
-        image = (font or self.font).render(text, True, color)
-        self.screen.blit(image, (x - image.get_width() // 2 * center, y))
-
-    def digits(self, text, x, y, size=26):
-        """Seven-segment numbers. A dot lights the decimal point."""
-        s = size
-        spots = {"a": (3, 0, s, 5), "g": (3, s, s, 5), "d": (3, 2 * s, s, 5),
-                 "f": (0, 4, 5, s - 5), "e": (0, s + 4, 5, s - 5),
-                 "b": (s + 1, 4, 5, s - 5), "c": (s + 1, s + 4, 5, s - 5)}
-        for char in text:
-            if char == ".":
-                pygame.draw.rect(self.screen, BRIGHT, (x - 9, y + 2 * s, 5, 5))
-                continue
-            for name, (dx, dy, w, h) in spots.items():
-                lit = name in SEGMENTS.get(char, "")
-                pygame.draw.rect(self.screen, BRIGHT if lit else UNLIT,
-                                 (x + dx, y + dy, w, h))
-            x += s + 18
-
-    def draw_board(self):
-        g = self.game
-        pygame.draw.rect(self.screen, SCREEN, (120, 70, 760, 100),
-                         border_radius=8)
-        if self.panel == "status":
-            labels = ("DOWN", "FIELD POSITION", "YARDS TO GO")
-            side, yard = g.side_and_yard
-            values = (str(g.down), f"{yard:2}",
-                      "  " if g.to_go is None else f"{g.to_go:2}")
-            # The arrow shows which side of the 50 the ball is on.
-            if yard != 50:
-                x, d = (440, -1) if side == 0 else (560, 1)
-                pygame.draw.polygon(self.screen, BRIGHT, (
-                    (x, 108), (x, 132), (x + 16 * d, 120)))
-        else:
-            labels = ("HOME", "TIME REMAINING", "VISITOR")
-            values = (f"{g.scores[0]:2}", f"{g.clock:4.1f}",
-                      f"{g.scores[1]:2}")
-        for label, value, x in zip(labels, values, (210, 500, 790)):
-            self.text(label, x, 42, WHITE, self.small, True)
-            count = len(value.replace(".", ""))
-            self.digits(value, x - count * 22 + 6, 92)
-
-    def draw_field(self):
-        g = self.game
-        left, top, cell_w, cell_h = 95, 215, 90, 62
-        pygame.draw.rect(self.screen, SCREEN, (
-            left - 10, top - 10, COLUMNS * cell_w + 20, LANES * cell_h + 20),
-            border_radius=8)
-        for c in range(COLUMNS + 1):
-            x = left + c * cell_w
-            pygame.draw.line(self.screen, LINE, (x, top),
-                             (x, top + LANES * cell_h), 2)
-
-        def light(lane, column, color, height):
-            if g.team == 1:
-                column = COLUMNS - 1 - column
-            pygame.draw.rect(self.screen, color, (
-                left + column * cell_w + 20,
-                top + lane * cell_h + (cell_h - height) // 2, 50, height),
-                border_radius=3)
-        for lane in range(LANES):
-            for column in range(COLUMNS):
-                light(lane, column, UNLIT, 10)
-        for i, (lane, column) in enumerate(g.tacklers):
-            if i == g.tackled_by and int(self.blink * 4) % 2:
-                continue
-            light(lane, column, DIM, 10)
-        light(g.lane, g.column, BRIGHT, 18)
-
-    def draw_list(self):
-        items = self.page_items()
-        if self.page == "help":
-            shown = [(True, line) for line in self.wrap(items[self.choice])]
-        else:
-            shown = [(i == self.choice, t) for i, t in enumerate(items)]
-        for i, (chosen, line) in enumerate(shown):
-            y = 50 + i * 27
-            if chosen and self.page != "help":
-                pygame.draw.rect(self.screen, SCREEN, (80, y - 4, 840, 27))
-            self.text(line, 95, y, WHITE)
-
-    def wrap(self, text, width=820):
-        lines, line = [], ""
-        for word in text.split():
-            trial = f"{line} {word}".strip()
-            if self.font.size(trial)[0] > width:
-                lines.append(line)
-                trial = word
-            line = trial
-        return lines + [line]
+    def picture_area(self):
+        """Where the handheld sits in the window, whatever its size."""
+        w, h = self.window.get_size()
+        scale = min(w / WIDTH, h / HEIGHT)
+        area = pygame.Rect(0, 0, max(1, int(WIDTH * scale)),
+                           max(1, int(HEIGHT * scale)))
+        area.center = w // 2, h // 2
+        return area
 
     def draw(self):
-        self.screen.fill(CASE)
-        pygame.draw.rect(self.screen, PANEL, (40, 25, 920, 435),
-                         border_radius=18)
         if self.page == "game":
-            self.draw_board()
-            self.draw_field()
-            g = self.game
-            way = "HOME runs right" if g.team == 0 else "VISITOR runs left"
-            self.text("PAUSED" if self.paused else way, 500, 425, WHITE,
-                      self.small, True)
-            self.text("Arrows: move   S: status   C: score   K: kick   "
-                      "P: pause   Esc: menu", 500, 585, INK, self.small, True)
+            pressed = self.pressed[1] if self.pressed[0] > 0 else None
+            self.picture.draw_game(self.screen, self.game, self.panel,
+                                   self.blink, pressed)
+            hint = ("PAUSED. Press P to go on." if self.paused else
+                    "Arrows: move   S: status   C: score   K: kick   "
+                    "P: pause   Esc: menu")
         else:
-            self.draw_list()
-            self.text("Up and Down: move   Enter: choose   Esc: back",
-                      500, 585, INK, self.small, True)
-        if self.page != "help":
-            for i, line in enumerate(self.wrap(self.message, 900)[:4]):
-                self.text(line, 50, 475 + i * 26)
+            self.picture.draw_list(self.screen, self.page_items(),
+                                   self.choice, self.page == "help")
+            hint = "Up and Down: move   Enter: choose   Esc: back"
+        words = "" if self.page == "help" else self.message
+        self.picture.draw_caption(self.screen, words, hint)
+        area = self.picture_area()
+        self.window.fill((0, 0, 0))
+        self.window.blit(
+            pygame.transform.smoothscale(self.screen, area.size), area)
         pygame.display.flip()
 
     def run(self):
@@ -462,6 +400,9 @@ class App:
                     self.running = False
                 elif event.type == pygame.KEYDOWN:
                     self.key(event.key, bool(event.mod & pygame.KMOD_SHIFT))
+                elif event.type == pygame.MOUSEBUTTONDOWN:
+                    if event.button == 1:
+                        self.click(event.pos)
                 elif event.type == pygame.WINDOWFOCUSLOST:
                     if self.game and self.game.state == LIVE:
                         self.pause(True)

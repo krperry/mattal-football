@@ -14,23 +14,13 @@ QUARTER_MINUTES = 15.0
 QUARTER_SECONDS = 150  # a 15 minute quarter lasts 2 1/2 real minutes
 TEAMS = ("Home", "Visitor")
 
-# Seconds between defensive moves. Pro 2 is 50 percent faster than Pro 1.
-LEVELS = {"Practice": 1.2, "Pro 1": 0.6, "Pro 2": 0.4}
+# Seconds between defensive moves. Pro 1 is timed from video of a real unit,
+# and the manual says Pro 2 is 50 percent faster. Practice is our addition.
+LEVELS = {"Practice": 1.2, "Pro 1": 0.5, "Pro 2": 0.5 / 1.5}
 
-TACKLERS = 5
-SAFETY = 0             # the first tackler is the "safety man", who starts deep
-
-
-def line_up(rng):
-    """Scatter the tacklers, with no column blocked in all three rows."""
-    spots = [[rng.randrange(LANES), rng.choice((7, 8))]]
-    while len(spots) < TACKLERS:
-        spot = [rng.randrange(LANES), rng.randrange(3, COLUMNS)]
-        same_column = [s for s in spots if s[1] == spot[1]]
-        if spot not in spots and len(same_column) < LANES - 1:
-            spots.append(spot)
-    return spots
-
+# (lane, column) of the five tacklers, as seen on a real unit: three across
+# the line, one behind them, and the "safety man" at the far end.
+FORMATION = ((0, 3), (1, 3), (2, 3), (1, 5), (1, 8))
 
 READY, LIVE, DEAD, OVER = "ready", "live", "dead", "over"
 
@@ -76,7 +66,7 @@ class Game:
         if self.clock <= 0:
             self.clock = QUARTER_MINUTES
         self.lane, self.column = 1, 0
-        self.tacklers = line_up(self.rng)
+        self.tacklers = [list(p) for p in FORMATION]
         self.tackled_by = None
         self.gain = 0
         self.timer = 0.0
@@ -135,6 +125,8 @@ class Game:
         self.ball += ahead
         self.gain += ahead
         self.events.append(("step",))
+        if ahead and self.ball == self.target < 100:
+            self.events.append(("ten yards",))
         if self.ball >= 100:
             self._score(7, "touchdown")
 
@@ -156,35 +148,36 @@ class Game:
     def update(self, seconds):
         if self.state != LIVE:
             return
+        before = self.clock
         self.clock = max(
             0.0, self.clock - seconds * QUARTER_MINUTES / QUARTER_SECONDS)
+        if int(before * 10) != int(self.clock * 10):
+            self.events.append(("tick",))
         self.timer += seconds
-        while self.timer >= self.move_delay and self.state == LIVE:
+        while (self.timer >= self.move_delay and self.state == LIVE
+               and self.tacklers):
             self.timer -= self.move_delay
             self._move_a_tackler()
 
     def _move_a_tackler(self):
-        """One tackler, chosen at random, takes one step toward the runner."""
-        order = list(range(len(self.tacklers)))
-        self.rng.shuffle(order)
-        for i in order:
-            lane, column = self.tacklers[i]
-            across = (self.lane > lane) - (self.lane < lane)
-            along = (self.column > column) - (self.column < column)
-            steps = []
-            if across:
-                steps.append((lane + across, column))
-            # The safety hangs back until the runner gets close.
-            if along and not (i == SAFETY and column - self.column > 3):
-                steps.append((lane, column + along))
-            self.rng.shuffle(steps)
-            for spot in steps:
-                if spot == (self.lane, self.column):
-                    self._tackle(i)
-                    return
-                if self._tackler_at(*spot) is None:
-                    self.tacklers[i] = list(spot)
-                    return
+        """One random tackler takes a random step closer to the runner.
+
+        This follows the designers' 1977 prototype: if a teammate is already
+        in that spot, nobody moves this time.
+        """
+        i = self.rng.randrange(len(self.tacklers))
+        lane, column = self.tacklers[i]
+        steps = []
+        if lane != self.lane:
+            steps.append((lane + (1 if self.lane > lane else -1), column))
+        if column != self.column:
+            steps.append(
+                (lane, column + (1 if self.column > column else -1)))
+        spot = self.rng.choice(steps)
+        if spot == (self.lane, self.column):
+            self._tackle(i)
+        elif self._tackler_at(*spot) is None:
+            self.tacklers[i] = list(spot)
 
     # ---- how plays end ---------------------------------------------------
     def _tackle(self, tackler):

@@ -33,14 +33,21 @@ def charge():
     return np.concatenate([tone(f, s) for f, s in CHARGE])
 
 
+# The whistle as Sean Riddle captured it from a real unit's speaker
+# (seanriddle.com/footballproto.html): (frequency in Hz, cycles).
+WHISTLE = ((2088, 96), (2485, 96)) + ((3066, 64), (2485, 48)) * 8
+# That unit ran faster than the one the tune was measured from. Slow the
+# whistle to match, so all the sounds belong to one machine.
+UNIT_SPEED = 1279 / 1400
+
+
 def whistle():
-    """Referee's whistle: a fast warble between two high notes."""
-    return np.concatenate(
-        [tone(f, 0.016, 0.4, 0.001) for f in (2350, 2050) * 11])
+    return np.concatenate([tone(f * UNIT_SPEED, cycles / (f * UNIT_SPEED),
+                                0.35, 0.001) for f, cycles in WHISTLE])
 
 
 def double_whistle():
-    return np.concatenate([whistle(), silence(0.15), whistle()])
+    return np.concatenate([whistle(), silence(0.05), whistle()])
 
 
 def defender_pitch(distance):
@@ -54,6 +61,16 @@ def defender(distance):
 
 def step():
     return tone(110, 0.018, 0.35, 0.002)
+
+
+def tick():
+    """The game clock, heard only while a play is running."""
+    return tone(90, 0.008, 0.2, 0.001)
+
+
+def ten_yards():
+    """Crossing the first down mark."""
+    return tone(800, 0.25, 0.4)
 
 
 def sideline():

@@ -11,6 +11,7 @@ import pytest
 
 from game import DEAD, LIVE, READY
 from main import App
+from picture import CARD, HEIGHT, KEYS, WIDTH
 
 
 @pytest.fixture
@@ -95,3 +96,26 @@ def test_mashing_keys_on_every_page_never_crashes(app):
         app.update(0.1)
         if i % 20 == 0:
             app.draw()
+
+
+def test_mouse_presses_the_drawn_keys(app):
+    app.game.tacklers = []
+    area = app.picture_area()
+
+    def click(name):
+        x, y = KEYS[name][0].center
+        app.click((area.x + x * area.w // WIDTH,
+                   area.y + y * area.h // HEIGHT))
+    click("run")
+    assert app.game.ball == 21
+    app.game.team = 1
+    click("run")
+    assert app.game.ball == 22
+    click("up")
+    assert app.game.lane == 0
+
+
+def test_every_list_fits_on_the_card(app):
+    for page in ("menu", "learn"):
+        app.page = page
+        assert 36 + len(app.page_items()) * 52 <= CARD.h

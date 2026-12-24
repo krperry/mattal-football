@@ -1,8 +1,8 @@
 # LED Football
 
 An accessible Python version of the 1977 Mattel Electronics Football
-handheld. You can play it entirely by ear, and it draws the red LED field
-for sighted players.
+handheld. You can play it entirely by ear. It also draws the handheld, with
+its red LED field and keys, for sighted players.
 
 ## Start
 
@@ -20,6 +20,9 @@ Windows speech if there is none.
   farther away.
 - Silence means nobody is in front of you.
 
+- A soft tick is the game clock running. A longer beep means you have made
+  the first down.
+
 "Learn the sounds" in the menu plays every sound with its name.
 
 ## Keys
@@ -36,6 +39,15 @@ Windows speech if there is none.
 - F2: also hear the rows beside you, one in each ear
 - Escape: menu
 
+You can also click the keys drawn on the handheld.
+
+## How to get past the line
+
+Three tacklers start in a wall across all three rows, so running straight
+ahead gains only 2 yards. Move up and down first to pull the wall apart, then
+run through a row that goes silent. Start with Practice: the original speed
+is hard to play by ear.
+
 ## Rules from the original manual
 
 - The field is 9 yards long and 3 rows high, with one runner and five
@@ -45,17 +57,23 @@ Windows speech if there is none.
   only during a play.
 - A kick goes 1 to 65 yards. The computer decides punt or field goal.
 - Pro 2 defense is 50 percent faster than Pro 1. Practice is an addition
-  that runs at half the speed of Pro 1.
+  with a much slower defense.
 - Two players take turns on offense. The computer plays defense.
 
 Manual: <https://archive.org/details/manuals-handheld-games-Mattel-Football>
 
-## What is measured and what is a guess
+## How close is it to the original?
 
-The touchdown tune is rebuilt from notes measured in a
-[recording of the real game](https://www.youtube.com/watch?v=h_bCTuFInao).
-The whistle, the step sound, the tacklers' starting spots and how they
-choose their moves are approximations, not copies of the original program.
+- **Touchdown tune:** rebuilt from notes measured in a
+  [recording of the real game](https://www.youtube.com/watch?v=h_bCTuFInao).
+- **Whistle:** rebuilt from the frequencies Sean Riddle
+  [captured from a real unit](https://www.seanriddle.com/footballproto.html).
+- **Tacklers:** they line up as in that recording. They choose their moves
+  the way the designers' 1977 prototype program does, described on the same
+  page. This is new code, not a copy of the original program.
+- **Speed:** Pro 1 is estimated from a few seconds of the recording.
+- **Our own:** the tackler beeps, step, tick, first down, kick and sideline
+  sounds, and the Practice level.
 
 ## Build the Windows installer
 
@@ -70,7 +88,8 @@ Setup is not in `C:\tools\Inno Setup 6`, change the path in `build.ps1`.
 
 - `game.py`: the rules, with no sound or graphics
 - `sounds.py`: every sound, made from square waves
-- `main.py`: keys, speech, sound playback and the LED picture
+- `main.py`: keys, speech and sound playback
+- `picture.py`: draws the handheld
 - `tests/`: run with `uv run pytest`
 
 This is a fan-made game and is not connected with Mattel.

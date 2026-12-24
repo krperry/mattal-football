@@ -7,7 +7,7 @@ $version = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Mat
 
 uv run --group build pyinstaller --noconfirm --clean --windowed --log-level WARN `
     --name LEDFootball --specpath build --collect-all accessible_output2 `
-    --hidden-import win32com.gen_py main.py
+    main.py
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
 
 $report = Join-Path $PSScriptRoot "build\self-test.txt"
