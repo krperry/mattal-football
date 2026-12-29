@@ -8,6 +8,7 @@ match. Changes before 1.9.0 are in the Git history.
 - Settings has a new line, Game sounds. Three kinds of sound can now each be
   on or off: the opening announcement, the sounds for blind players, and the
   game sounds. Turning one off never changes the other two.
+- The opening announcement fits everybody. It no longer talks about listening.
 
 ## 1.10.0, 24 December 2026
 

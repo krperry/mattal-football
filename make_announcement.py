@@ -19,8 +19,8 @@ import sounds
 from sounds import RATE
 
 ROOT = Path(__file__).parent
-WORDS = ("Welcome to LED Football! The 1977 handheld classic is back. Listen "
-         "for the tacklers, find the gap, and run for the end zone.")
+WORDS = ("Welcome to LED Football! The 1977 handheld classic is back. Dodge "
+         "the tacklers, find the gap, and run for the end zone.")
 CALL = "Now, let's play football!"
 
 
