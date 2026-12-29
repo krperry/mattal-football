@@ -13,14 +13,16 @@ from game import (COLUMNS, DEAD, DIFFICULTIES, LANES, LEVELS, LIVE, OVER,
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
 NAME = "LED Football"
-VERSION = "1.10.0"                # keep the same as pyproject.toml
+VERSION = "1.11.0"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
-SPEED, DIFFICULTY, ANNOUNCER, BLIND_SOUNDS = (
-    "Speed", "Difficulty", "Opening announcement", "Sounds for blind players")
+SPEED, DIFFICULTY, ANNOUNCER, BLIND_SOUNDS, GAME_SOUNDS = (
+    "Speed", "Difficulty", "Opening announcement", "Sounds for blind players",
+    "Game sounds")
 # Each menu page and its lines. A line named after a page opens that page.
 PAGES = {
     "Main menu": ["Play", "Settings", "Help"],
-    "Settings": [SPEED, DIFFICULTY, ANNOUNCER, BLIND_SOUNDS],
+    "Settings": [SPEED, DIFFICULTY, ANNOUNCER, BLIND_SOUNDS,
+                 GAME_SOUNDS],
     SPEED: list(LEVELS),
     DIFFICULTY: list(DIFFICULTIES),
     "Help": ["Learn the sounds", "How to play", "About"]}
@@ -72,14 +74,16 @@ HELP = [
     "beside you on or off. Escape goes back to the menu.",
     "F1 or H tells you what to do now. Press it again for the full help in "
     "your web browser.",
-    "Settings, in the main menu, has four choices. Speed is how often the "
+    "Settings, in the main menu, has five choices. Speed is how often the "
     "tacklers move: half, regular, 50 percent faster or super fast.",
     "Difficulty is how well the tacklers move. On original, every step is "
     "toward you, as in the 1977 game. On medium some steps go any way at "
     "all, and on easy about half do.",
     "The opening announcement can be on or off. So can the sounds for blind "
     "players. When those are off, a game has only game sounds, for players "
-    "who can see the field.",
+    "who can see the field. Game sounds are the clock tick, the whistles, the "
+    "first down beep and the touchdown tune. They can be off too. Turning one "
+    "of the three off does not change the others.",
     "Two players take turns. One plays Home and the other plays Visitor. The "
     "computer always plays defense. Alone, you can play both teams.",
 ]
@@ -169,6 +173,7 @@ class App:
         self.hear_sides = False
         self.chosen = {name: load_choice(name) for name in DEFAULTS}
         self.indicators = load_setting("blind_sounds")
+        self.game_sounds = load_setting("game_sounds")
         self.announce = load_setting("announcement")
         self.panel = "status"
         self.message = ""
@@ -226,13 +231,16 @@ class App:
     def setting_text(self, name):
         if name in self.chosen:
             return f"{name}: {self.chosen[name]}"
-        on = self.announce if name == ANNOUNCER else self.indicators
+        on = {ANNOUNCER: self.announce, GAME_SOUNDS: self.game_sounds,
+              BLIND_SOUNDS: self.indicators}[name]
         return f"{name}: " + ("on" if on else "off")
 
     def change(self, name):
         """Switch a setting on or off, save it, and always say the result."""
         if name == ANNOUNCER:
             self.announce = not self.announce
+        elif name == GAME_SOUNDS:
+            self.game_sounds = not self.game_sounds
         else:
             self.indicators = not self.indicators
         self.save()
@@ -248,13 +256,19 @@ class App:
     def save(self):
         save_settings(
             announcement=self.announce, blind_sounds=self.indicators,
+            game_sounds=self.game_sounds,
             **{name.lower(): line for name, line in self.chosen.items()})
 
     def say_later(self, seconds, text):
         self.pending.append([seconds, text])
 
+    def wants(self, name):
+        """Game sounds and sounds for blind players each have a switch."""
+        return (self.game_sounds if name in ORIGINAL_SOUNDS
+                else self.indicators)
+
     def play(self, name):
-        if self.indicators or name in ORIGINAL_SOUNDS:
+        if self.wants(name):
             self.effects.play(self.sounds[name])
 
     def lane_volume(self, offset, level):
@@ -335,7 +349,8 @@ class App:
             if kind == "step":
                 self.play("step")
             elif kind == "tick":
-                self.clock_channel.play(self.sounds["tick"])
+                if self.wants("tick"):
+                    self.clock_channel.play(self.sounds["tick"])
             elif kind == "ten yards":
                 self.play("ten_yards")
             elif kind == "sideline":
@@ -359,7 +374,8 @@ class App:
             elif kind == "punt":
                 if self.indicators:
                     self.play("kick")
-                    self.effects.queue(self.sounds["double_whistle"])
+                    if self.wants("double_whistle"):
+                        self.effects.queue(self.sounds["double_whistle"])
                 else:
                     self.play("double_whistle")
                 wait = 1.2

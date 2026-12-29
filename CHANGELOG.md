@@ -3,6 +3,12 @@
 The version is in `main.py` and `pyproject.toml`, and a test checks that they
 match. Changes before 1.9.0 are in the Git history.
 
+## 1.11.0, 29 December 2026
+
+- Settings has a new line, Game sounds. Three kinds of sound can now each be
+  on or off: the opening announcement, the sounds for blind players, and the
+  game sounds. Turning one off never changes the other two.
+
 ## 1.10.0, 24 December 2026
 
 - A new opening announcement, with stadium drums, a crowd and a kickoff

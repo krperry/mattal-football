@@ -196,7 +196,8 @@ def test_damaged_speed_setting_is_regular(app):
 def test_both_settings_start_on_and_are_remembered(app):
     open_line(app, "Settings")
     assert app.page_items()[2:] == ["Opening announcement: on",
-                                    "Sounds for blind players: on"]
+                                    "Sounds for blind players: on",
+                                    "Game sounds: on"]
     app.key(pygame.K_DOWN)
     app.key(pygame.K_DOWN)
     app.key(pygame.K_RETURN)
@@ -289,6 +290,44 @@ def test_game_without_indicators_has_only_game_sounds(app):
     assert len(app.spoken) == count
     app.key(pygame.K_ESCAPE)
     assert len(app.spoken) == count + 1          # to a screen reader
+
+
+@pytest.mark.parametrize("blind", (True, False))
+@pytest.mark.parametrize("game", (True, False))
+@pytest.mark.parametrize("opening", (True, False))
+def test_each_kind_of_sound_has_its_own_switch(app, blind, game, opening):
+    app.key(pygame.K_ESCAPE)
+    for name, value in ((main.BLIND_SOUNDS, blind), (main.GAME_SOUNDS, game),
+                        (main.ANNOUNCER, opening)):
+        if not value:
+            app.change(name)
+    app = App(speak=lambda text, interrupt=True: None)   # they were saved
+    pygame.mixer.stop()                  # nothing left from other tests
+    assert app.welcoming == opening
+    app.update(1.6)
+    assert app.effects.get_busy() == opening
+    app.stop_welcome()
+    for name in app.sounds:
+        app.effects.stop()
+        app.play(name)
+        ours = name in main.ORIGINAL_SOUNDS
+        assert app.effects.get_busy() == (game if ours else blind), name
+
+    app.start()
+    app.game.tacklers, app.game.ball = [[1, 3]], 50
+    app.front.stop()
+    app.update(0.02)
+    assert app.front.get_busy() == blind         # the row in front
+    app.clock_channel.stop()
+    app.game.events.append(("tick",))
+    app.handle_events()
+    assert app.clock_channel.get_busy() == game
+    for channel in (app.effects, app.front, app.side):
+        channel.stop()
+    app.game.events.append(("punt", 40))         # a kick, then whistles
+    app.handle_events()
+    assert app.effects.get_busy() == (blind or game)
+    assert (app.effects.get_queue() is not None) == (blind and game)
 
 
 def test_damaged_settings_turn_the_announcer_on(app):

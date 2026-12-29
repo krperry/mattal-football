@@ -78,13 +78,18 @@ click the menu and the keys drawn on the handheld.
     It starts on original.
   - Opening announcement: on or off. It starts on.
   - Sounds for blind players: on or off. It starts on.
+  - Game sounds: on or off. It starts on.
 - **Help:** learn the sounds, how to play, and about, which gives the version
 
 Players who can see the field can turn off the sounds for blind players. A
 game then has only the clock tick, whistles, first down beep and touchdown
-tune. There is no speech, unless a screen reader is running, which still reads
-the menus and help. The score and what to press next always show under the
-handheld.
+tune. Those are the game sounds, and they can be off too. Turning off one of
+the opening announcement, the sounds for blind players and the game sounds
+never changes the other two.
+
+Without the sounds for blind players there is no speech, unless a screen
+reader is running, which still reads the menus and help. The score and what to
+press next always show under the handheld.
 
 ## How to get past the line
 
