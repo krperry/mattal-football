@@ -14,7 +14,7 @@ from game import (COLUMNS, DEAD, DIFFICULTIES, LANES, LEVELS, LIVE, OVER,
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
 NAME = "LED Football"
-VERSION = "1.11.0"                # keep the same as pyproject.toml
+VERSION = "1.12.0"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
 SPEED, DIFFICULTY, ANNOUNCER, BLIND_SOUNDS, GAME_SOUNDS = (
     "Speed", "Difficulty", "Opening announcement", "Sounds for blind players",
