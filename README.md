@@ -91,6 +91,49 @@ Without the sounds for blind players there is no speech, unless a screen
 reader is running, which still reads the menus and help. The score and what to
 press next always show under the handheld.
 
+## Game controller
+
+A game controller works as soon as you connect it. You never need one. The
+names are those of an Xbox controller. On a PlayStation controller, A is
+Cross, B is Circle, X is Square and Y is Triangle.
+
+### In the game
+
+| Control | What it does |
+| --- | --- |
+| Directional pad or left stick, right | Home: run one yard. Visitor: run one yard backward, if there is room. |
+| Directional pad or left stick, left | Visitor: run one yard. Home: run one yard backward, if there is room. |
+| Directional pad or left stick, up and down | Change rows. |
+| A or Right trigger | Run one yard ahead. After a play: the next play. After the game: go on. |
+| B | Score and time left. Sets up the next play. |
+| X | Kick, on fourth down only. |
+| Y | Also hear the rows beside you, one in each ear. |
+| Left bumper | Hold it and press an arrow to listen that way. |
+| Right bumper | Status: down, field position and yards to go. Sets up the next play. |
+| Right stick, up and down | Choose one of these, and press the stick to do it: Go back to the menu. |
+
+### In every game
+
+| Control | What it does |
+| --- | --- |
+| Start | Pause, or go on. |
+| Back | What to do now. Press it again for the full help page. |
+| Press the left stick | The last message again. |
+
+### In the menus
+
+| Control | What it does |
+| --- | --- |
+| Directional pad or left stick | Up and down choose a line. Hold it to go on. Left goes back. |
+| A | Choose the line. |
+| B | Go back. |
+| X | The last message again. |
+| Left and right bumper | The first and the last line. |
+| Back | Help. |
+
+The controller vibrates with what happens in the game, if it can. Controller
+vibration, in Settings, turns that on or off for all LED games.
+
 ## How to get past the line
 
 Three tacklers start in a wall across all three rows, so running straight
@@ -158,6 +201,8 @@ always leads to the newest. You need the
 
 - `game.py`: the rules, with no sound or graphics
 - `sounds.py`: every sound, made from square waves
+- `gamepad.py` and `gamepad_keys.py`: game controllers, the same in all LED
+  games
 - `main.py`: keys, speech and sound playback
 - `picture.py`: draws the handheld
 - `make_announcement.py`: makes the opening announcement

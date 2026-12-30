@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pygame
 
+import gamepad
 import sounds
 from game import (COLUMNS, DEAD, DIFFICULTIES, LANES, LEVELS, LIVE, OVER,
                   READY, TEAMS, Game)
@@ -764,6 +765,7 @@ def self_test(path):
     check("announcement", lambda: pygame.mixer.Sound(
         str(ASSETS / "welcome.wav")).get_length())
     check("sound device", lambda: pygame.mixer.get_init() or 1 / 0)
+    check("game controllers", lambda: gamepad.READY or 1 / 0)
     try:
         import accessible_output2
         from accessible_output2 import outputs
@@ -784,4 +786,5 @@ def self_test(path):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
         sys.exit(self_test(sys.argv[2]))
+    gamepad.install("led-football")
     App().run()
