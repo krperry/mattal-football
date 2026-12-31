@@ -28,7 +28,7 @@ import updates
 
 ADDRESS = "games.crash@blinksoft.com"    # where players send reports
 PACK_NAME = "LED_GAMES_PACK"
-PHONE = sys.platform != "win32"          # the Android app has its own menus
+PHONE = gamepad.PHONE                    # the Android app has its own menus
 
 BLIND, OPENING, CONTROLLERS, VIBRATION, LOOK = (
     "Sounds for blind players", "Opening announcement", gamepad.CONTROLLERS,

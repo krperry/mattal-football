@@ -9,8 +9,8 @@ The setting Game controllers starts as off. Until the player turns it on,
 nothing here looks for a controller. A controller or its driver may be broken,
 so no error of theirs may end a game.
 
-This file and gamepad_keys.py are the same in all the games. They are kept in led-games, and share_gamepad.py
-there copies them.
+This file and gamepad_keys.py are the same in all the games. They are kept in
+led-games, and share_gamepad.py there copies them.
 """
 import json
 import os
@@ -44,6 +44,8 @@ DATA = Path(os.environ.get("APPDATA", Path.home())) / "LED Games"
 SETTINGS = DATA / "controller.json"      # for all the games
 SWITCH = "Controller vibration"          # its line in Settings
 CONTROLLERS = "Game controllers"         # and the one that allows them
+# The Android app has menus of its own, and controllers always work there.
+PHONE = sys.platform != "win32" or "ledphone" in sys.modules
 SAFE = 3.0                               # seconds that prove a good start
 SLOW = 0.1                               # vibrating may not take longer
 POLL = 0.003                             # seconds between two looks
@@ -270,7 +272,7 @@ class Controllers:
         """The setting of the program. On a phone there is none."""
         ask = getattr(self.app, "extras_on", None)
         return READY and (ask(CONTROLLERS) if ask else
-                          sys.platform != "win32")
+                          PHONE)
 
     def follow_setting(self) -> list:
         """Start or stop as the player chose. The keys that go up."""
@@ -284,7 +286,7 @@ class Controllers:
         """Look for controllers. If that froze or ended the program the last
         time, turn them off instead, or nobody could reach the setting."""
         self.on, self.begun = True, self.clock()
-        if sys.platform == "win32":
+        if not PHONE:
             mark = DATA / f"controllers start in {self.folder or 'pack'}.txt"
             if mark.exists():
                 self.mark = mark
@@ -438,6 +440,8 @@ class Controllers:
     def event(self, event: Any) -> list:
         """A controller was connected or taken away."""
         if event.type == pygame.JOYDEVICEADDED:
+            if not self.on and self.app and self.wanted():
+                self.start()             # it came before we looked
             if not self.on:
                 return []
             try:
