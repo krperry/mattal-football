@@ -72,18 +72,19 @@ def test_help_and_settings(control):
     assert gamepad.SWITCH in pages["Settings"]
 
 
-def test_the_vibration_switch(control):
+def test_the_vibration_switch(control, monkeypatch):
     app = control.app
     pages = getattr(app, "pages", None) or main.PAGES
     if hasattr(app, "folder"):
         app.folder = control.vibration.path.parent
-    app.save = main.save_options = lambda *_: None   # not the player's own
+    app.save = lambda *_: None
+    monkeypatch.setattr(main, "save_options", lambda *_: None, raising=False)
     app.page = "Settings"
     app.choice = pages["Settings"].index(gamepad.SWITCH)
     app.key(gamepad.pygame.K_RETURN)
     control.poll()
     assert not control.vibration.on
-    assert not gamepad.Vibration(control.vibration.path).on
+    assert not app.extras_on(gamepad.SWITCH)
 
 
 def test_the_words_are_up_to_date(control):

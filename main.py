@@ -2,13 +2,15 @@
 import json
 import os
 import sys
-import webbrowser
+import webbrowser                        # noqa: F401 (tests replace it)
 from pathlib import Path
 
 import pygame
 
 import gamepad
 import sounds
+import speech
+import together
 from game import (COLUMNS, DEAD, DIFFICULTIES, LANES, LEVELS, LIVE, OVER,
                   READY, TEAMS, Game)
 from picture import HEIGHT, KEYS, WIDTH, Picture
@@ -28,6 +30,8 @@ PAGES = {
     DIFFICULTY: list(DIFFICULTIES),
     "Help": ["Learn the sounds", "How to play", "About"]}
 PARENTS = {line: page for page, lines in PAGES.items() for line in lines}
+# Their names in the file, where they are true or false.
+STORED = {ANNOUNCER: "announcement", BLIND_SOUNDS: "blind_sounds"}
 DEFAULTS = {SPEED: "regular", DIFFICULTY: "original"}
 READING = ("How to play", "About")       # pages of text, one part at a time
 NEXT_PLAY = "Press S for the next play, or C for the score."
@@ -97,23 +101,36 @@ ABOUT = [
     "github.com/krperry/mattal-football."]
 
 
-def make_speaker():
-    """Speak through JAWS, NVDA or another reader, or Windows speech.
+def fill_menus():
+    """Alone, the game has lines for updates and reports. In the pack, the
+    pack has them."""
+    alone = together.alone()
+    PAGES["Main menu"] = ["Play", "Settings", "Help",
+                          *[together.CHECK] * alone]
+    PAGES["Settings"] = [SPEED, DIFFICULTY, ANNOUNCER, BLIND_SOUNDS,
+                         GAME_SOUNDS, *together.options(),
+                         *together.look_option()]
+    PAGES["Help"] = ["Learn the sounds", "How to play", "About",
+                     *[together.REPORT, together.FOLDER] * alone]
+    PARENTS.update({line: page for page, lines in PAGES.items()
+                    for line in lines})
 
-    Returns the speak function, and a function that says whether a screen
-    reader is running, as opposed to plain Windows speech.
-    """
+
+def load_settings():
+    """All that is saved, or nothing if the file makes no sense."""
     try:
-        from accessible_output2.outputs.auto import Auto
-        auto = Auto()
+        saved = json.loads(SETTINGS.read_text())
+    except (OSError, ValueError):
+        saved = {}
+    return saved if isinstance(saved, dict) else {}
 
-        def reader_running():
-            output = auto.get_first_available_output()
-            return output is not None and output.name != "sapi5"
-        return auto.speak, reader_running
-    except Exception as error:
-        print("No speech available:", error, file=sys.stderr)
-        return (lambda text, interrupt=True: print(text)), lambda: False
+
+def load_shared():
+    """The settings that follow the pack, and which of them are our own."""
+    saved = load_settings()
+    return together.open_choices({**saved, **{
+        name: "on" if saved[key] else "off"
+        for name, key in STORED.items() if key in saved}})
 
 
 def load_setting(name):
@@ -134,18 +151,18 @@ def load_choice(name):
 
 
 def save_settings(**settings):
-    try:
-        SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-        SETTINGS.write_text(json.dumps(settings))
-    except OSError:
-        pass                             # it still works for this session
+    together.save_file(SETTINGS, settings)
 
 
 class App:
     def __init__(self, speak=None, reader=lambda: True):
-        pygame.mixer.pre_init(sounds.RATE, -16, 2, 256)
-        pygame.init()
-        desktop = pygame.display.get_desktop_sizes()[0]
+        self.sound_ok = together.open_sound(sounds.RATE, -16, 2, 256)
+        pygame.display.init()            # not pygame.init(), which would
+        pygame.font.init()               # look for game controllers
+        fill_menus()
+        self.extras = together.Extras(
+            self, NAME, VERSION, "led-football") if together.alone() else None
+        desktop = together.screen_size()
         height = min(HEIGHT, int(desktop[1] * 0.86))
         self.window = pygame.display.set_mode(
             (height * WIDTH // HEIGHT, height), pygame.RESIZABLE)
@@ -155,7 +172,7 @@ class App:
         self.picture = Picture()
         self.pressed = [0.0, None]       # key to light up, and how long
         self.speaker, self.reader_running = (
-            (speak, reader) if speak else make_speaker())
+            (speak, reader) if speak else speech.make_speaker()[:2])
 
         def load(wave):
             return pygame.sndarray.make_sound(sounds.to_pcm(wave))
@@ -173,9 +190,10 @@ class App:
         self.paused = False
         self.hear_sides = False
         self.chosen = {name: load_choice(name) for name in DEFAULTS}
-        self.indicators = load_setting("blind_sounds")
+        self.shared, self.own = load_shared()
+        self.indicators = self.shared[BLIND_SOUNDS] == "on"
         self.game_sounds = load_setting("game_sounds")
-        self.announce = load_setting("announcement")
+        self.announce = self.shared[ANNOUNCER] == "on"
         self.panel = "status"
         self.message = ""
         self.tip = ""                    # the "what to do now" box
@@ -191,13 +209,14 @@ class App:
         # window title first. The menu speaks when the announcer is done.
         self.welcome = pygame.mixer.Sound(str(ASSETS / "welcome.wav"))
         self.welcome_wait = 1.5
-        self.welcoming = self.announce
+        self.welcoming = self.announce and self.sound_ok
         if not self.welcoming:
             self.greet(1.0)              # after the window title
 
     def greet(self, wait):
-        self.say_later(wait, f"{NAME}. Use Up and Down Arrow, then Enter. "
-                       + self.page_items()[0])
+        trouble = "" if self.sound_ok else together.NO_SOUND
+        self.say_later(wait, f"{NAME}. {trouble}Use Up and Down Arrow, "
+                       "then Enter. " + self.page_items()[0])
 
     def stop_welcome(self):
         self.welcoming = False
@@ -232,19 +251,34 @@ class App:
     def setting_text(self, name):
         if name in self.chosen:
             return f"{name}: {self.chosen[name]}"
-        on = {ANNOUNCER: self.announce, GAME_SOUNDS: self.game_sounds,
-              BLIND_SOUNDS: self.indicators}[name]
+        on = self.game_sounds if name == GAME_SOUNDS else self.extras_on(name)
         return f"{name}: " + ("on" if on else "off")
+
+    def extras_on(self, name):
+        """For together.py and gamepad.py."""
+        if name == ANNOUNCER:
+            return self.announce
+        if name == BLIND_SOUNDS:
+            return self.indicators
+        return self.shared[name] == "on"
+
+    def set_option(self, name, value):
+        """The player chose this here, so it stops following the pack."""
+        self.shared[name] = value
+        if name == ANNOUNCER:
+            self.announce = value == "on"
+        elif name == BLIND_SOUNDS:
+            self.indicators = value == "on"
+        self.own.add(name)
+        self.save()
 
     def change(self, name):
         """Switch a setting on or off, save it, and always say the result."""
-        if name == ANNOUNCER:
-            self.announce = not self.announce
-        elif name == GAME_SOUNDS:
+        if name == GAME_SOUNDS:
             self.game_sounds = not self.game_sounds
+            self.save()
         else:
-            self.indicators = not self.indicators
-        self.save()
+            self.set_option(name, "off" if self.extras_on(name) else "on")
         self.say(self.setting_text(name), always=True)
 
     def pick(self, name, line):
@@ -255,9 +289,12 @@ class App:
         self.say(f"Settings. {self.setting_text(name)}", always=True)
 
     def save(self):
+        kept = together.to_save(self.shared, self.own, load_settings())
+        for name, key in STORED.items():
+            if name in kept:
+                kept[key] = kept.pop(name) == "on"
         save_settings(
-            announcement=self.announce, blind_sounds=self.indicators,
-            game_sounds=self.game_sounds,
+            game_sounds=self.game_sounds, **kept,
             **{name.lower(): line for name, line in self.chosen.items()})
 
     def say_later(self, seconds, text):
@@ -459,7 +496,7 @@ class App:
         """First press: what to do now. Second press: the full help page."""
         if self.tip:
             self.tip = ""
-            if webbrowser.open((ASSETS / "help.html").as_uri()):
+            if together.open_page((ASSETS / "help.html").as_uri()):
                 return
             self.say("Could not open the web browser. Choose Help in the "
                      "main menu.", reader=True)
@@ -568,7 +605,8 @@ class App:
             now = self.chosen[self.page]
             return [line.capitalize() + ", selected" * (line == now)
                     for line in PAGES[self.page]]
-        return [self.setting_text(line) if self.page == "Settings" else line
+        return [self.setting_text(line) if self.page == "Settings"
+                else self.extras.words(line) if self.extras else line
                 for line in PAGES[self.page]]
 
     def menu_key(self, key):
@@ -595,6 +633,8 @@ class App:
     def choose(self, line):
         if line == "Play":
             self.start()
+        elif self.extras and line in self.extras.actions():
+            self.extras.actions()[line]()
         elif self.page in self.chosen:
             self.pick(self.page, line)
         elif line in self.chosen:
@@ -786,5 +826,4 @@ def self_test(path):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
         sys.exit(self_test(sys.argv[2]))
-    gamepad.install("led-football")
-    App().run()
+    together.run(App, NAME, VERSION, "led-football")

@@ -5,8 +5,11 @@ them from pygame.event.get, like those of a keyboard, so the rules, the menus
 and the speech of the games stay as they are. gamepad_keys.py tells which
 button is which key.
 
-Without a controller nothing here does anything. This file and gamepad_keys.py
-are the same in all the games. They are kept in led-games, and share_gamepad.py
+The setting Game controllers starts as off. Until the player turns it on,
+nothing here looks for a controller. A controller or its driver may be broken,
+so no error of theirs may end a game.
+
+This file and gamepad_keys.py are the same in all the games. They are kept in led-games, and share_gamepad.py
 there copies them.
 """
 import json
@@ -20,6 +23,15 @@ from typing import Any, Callable
 import pygame
 
 import gamepad_keys
+
+try:
+    import crashlog
+except ImportError:                      # the Android app comes without it
+    import contextlib
+    import types
+    crashlog = types.SimpleNamespace(
+        fact=lambda text: None, forget=lambda path: None,
+        slow=lambda what: contextlib.nullcontext())
 from gamepad_keys import CORNERS, PAGE, WAYS, Mode, Moment
 
 try:
@@ -31,6 +43,9 @@ except ImportError:                      # such as on Android
 DATA = Path(os.environ.get("APPDATA", Path.home())) / "LED Games"
 SETTINGS = DATA / "controller.json"      # for all the games
 SWITCH = "Controller vibration"          # its line in Settings
+CONTROLLERS = "Game controllers"         # and the one that allows them
+SAFE = 3.0                               # seconds that prove a good start
+SLOW = 0.1                               # vibrating may not take longer
 POLL = 0.003                             # seconds between two looks
 PUSHED, LET_GO = 0.55, 0.4               # how far a stick or trigger goes
 FIRST_REPEAT, REPEAT = 0.45, 0.13        # a direction that is held in a list
@@ -106,6 +121,12 @@ class Vibration:
         except (OSError, ValueError, AttributeError):
             self.on = True
 
+    def follow(self, on: bool) -> None:
+        """A program has a setting of its own, and saves it itself."""
+        if on != self.on:
+            self.on = on
+            self.shake(HIT)
+
     def switch(self, on: bool | None = None) -> None:
         self.on = not self.on if on is None else on
         self.shake(HIT)                  # it is felt when it goes on
@@ -169,10 +190,18 @@ class Pad:
         return down, (axes[0], axes[1]), (axes[2], axes[3]), 0.0, 0.0
 
     def rumble(self, low: float, high: float, milliseconds: int) -> None:
+        self.joystick.rumble(low, high, milliseconds)
+
+    def about(self) -> str:
+        """The numbers of its maker and model, but never its name, which
+        people may have chosen themselves."""
         try:
-            self.joystick.rumble(low, high, milliseconds)
-        except pygame.error:
-            pass
+            code = bytes.fromhex(self.joystick.get_guid())
+            maker, model = (int.from_bytes(code[at:at + 2], "little")
+                            for at in (4, 8))
+            return f"maker {maker:04x}, model {model:04x}"
+        except Exception:
+            return "of an unknown kind"
 
 
 def direction(stick: tuple[float, float], before: set[str], how: str
@@ -206,6 +235,8 @@ class Hand:
         self.shift: set[str] = set()     # controls that act as Shift
         self.settle = 0.0                # until then, what is down is old
         self.old: set[str] = set()       # held since another window
+        self.used = False                # did anybody press something?
+        self.shakes = True               # not if it is broken or too slow
 
 
 class Controllers:
@@ -227,11 +258,80 @@ class Controllers:
         self.state: Any = None           # to see when the game moves on
         self.tip, self.tip_until = "", 0.0
         self.busy_until, self.strength = 0.0, 0.0
+        self.begun = 0.0
         self.focused = False
         self.again = False               # a held direction that repeats
-        if READY:
-            pygame.joystick.init()
-            known.init()
+        self.on = False                  # do we look for controllers?
+        self.mark: Path | None = None    # there until the start went well
+        self.notice = ""                 # to say when nothing else talks
+
+    # ---- on and off ------------------------------------------------------
+    def wanted(self) -> bool:
+        """The setting of the program. On a phone there is none."""
+        ask = getattr(self.app, "extras_on", None)
+        return READY and (ask(CONTROLLERS) if ask else
+                          sys.platform != "win32")
+
+    def follow_setting(self) -> list:
+        """Start or stop as the player chose. The keys that go up."""
+        if self.mark and self.on and self.clock() - self.begun > SAFE:
+            self.unmark()
+        if self.wanted() == self.on:
+            return []
+        return self.finish() if self.on else self.start()
+
+    def start(self) -> list:
+        """Look for controllers. If that froze or ended the program the last
+        time, turn them off instead, or nobody could reach the setting."""
+        self.on, self.begun = True, self.clock()
+        if sys.platform == "win32":
+            mark = DATA / f"controllers start in {self.folder or 'pack'}.txt"
+            if mark.exists():
+                self.mark = mark
+                self.unmark()
+                self.turn_off("Game controllers are off now, because the "
+                              "program stopped the last time it looked for "
+                              "them. You can turn them on in Settings.")
+                return []
+            try:
+                mark.parent.mkdir(parents=True, exist_ok=True)
+                mark.write_text("", "utf-8")
+                self.mark = mark
+            except OSError:
+                pass
+        try:
+            with crashlog.slow("looking for controllers"):
+                pygame.joystick.init()
+                known.init()
+        except Exception as error:
+            crashlog.fact(f"Controllers: {type(error).__name__}")
+            self.unmark()
+            self.turn_off("Game controllers did not start, so they are off.")
+        return []
+
+    def turn_off(self, why: str) -> None:
+        self.on = False
+        self.app.set_option(CONTROLLERS, "off")
+        self.notice = why
+
+    def finish(self) -> list:
+        """The player turned them off, or the program ends."""
+        ups = [make_key(pygame.KEYUP, key) for hand in self.hands.values()
+               for key in hand.keys.values()]
+        self.hands.clear()
+        self.on = False
+        self.unmark()
+        try:
+            known.quit()
+            pygame.joystick.quit()
+        except Exception as error:
+            crashlog.fact(f"Controllers: {type(error).__name__}")
+        return ups
+
+    def unmark(self) -> None:
+        if self.mark:
+            crashlog.forget(self.mark)
+        self.mark = None
 
     # ---- the program -----------------------------------------------------
     def meet(self, app: Any) -> None:
@@ -246,7 +346,6 @@ class Controllers:
             page = assets / "help.html"
             self.modes = gamepad_keys.modes_for(self.folder, type(app), page)
             add_help(app, gamepad_keys.text_pages(self.folder, self.modes))
-            add_switch(app, self.vibration)
         except Exception as error:       # the game itself must still work
             print("No controller help:", error, file=sys.stderr)
         self.listen_to(app)
@@ -322,29 +421,52 @@ class Controllers:
         self.busy_until = now + how[2] / 1000
         self.strength = sum(how[:2])
         for hand in self.hands.values():
-            hand.pad.rumble(*how)
+            if not hand.shakes:
+                continue
+            begun = time.perf_counter()
+            try:
+                hand.pad.rumble(*how)
+            except Exception as error:
+                hand.shakes = False
+                crashlog.fact(f"Vibration: {type(error).__name__}")
+            took = time.perf_counter() - begun
+            if took > SLOW:              # the game waited, so never again
+                hand.shakes = False
+                crashlog.fact(f"Slow: vibration took {took:.1f} seconds")
 
     # ---- controllers that come and go ------------------------------------
     def event(self, event: Any) -> list:
         """A controller was connected or taken away."""
         if event.type == pygame.JOYDEVICEADDED:
-            try:
-                pad = Pad(event.device_index)
-            except pygame.error:
+            if not self.on:
                 return []
+            try:
+                with crashlog.slow("opening a controller"):
+                    pad = Pad(event.device_index)
+            except Exception as error:   # pygame has two kinds of errors
+                crashlog.fact(f"A controller did not open: "
+                              f"{type(error).__name__}")
+                return []
+            crashlog.fact(f"Controller: {pad.about()}")
             if pad.id not in self.hands:
                 hand = self.hands[pad.id] = Hand(pad)
                 hand.settle = self.clock() + SETTLE
                 if self.clock() - self.started > 2:
                     self.tell("Controller connected.")
         elif event.type == pygame.JOYDEVICEREMOVED:
-            hand = self.hands.pop(event.instance_id, None)
-            if hand:
-                ups = [make_key(pygame.KEYUP, key)
-                       for key in hand.keys.values()]
-                self.stop_game()
-                return ups
+            return self.lose(event.instance_id)
         return []
+
+    def lose(self, number: int) -> list:
+        """A controller is gone. The keys that it held go up."""
+        hand = self.hands.pop(number, None)
+        if not hand:
+            return []
+        if hand.used:
+            self.stop_game()
+        else:                            # nobody played with it
+            self.tell("Controller disconnected.")
+        return [make_key(pygame.KEYUP, key) for key in hand.keys.values()]
 
     def tell(self, text: str) -> None:
         app = self.app
@@ -361,13 +483,15 @@ class Controllers:
             return
         text = "Controller disconnected. The game is stopped."
         busy = getattr(app, "busy", None)
+        if callable(busy):               # in Baseball it is a value
+            busy = busy()
         if self.folder == "led-football":
             live = app.game.state == "live" and not app.paused
             if live:
                 app.pause(True)
             app.say("Controller disconnected." + (
                 " Paused. Press P to go on." if live else ""), reader=True)
-        elif busy and busy():
+        elif busy:
             app.open_game_menu(silent=True)
             app.say(f"{text} Game menu. {app.page_items()[0]}")
         else:                            # it waits for the player anyway
@@ -377,10 +501,19 @@ class Controllers:
     def poll(self) -> list:
         """The key events since the last look."""
         now = self.clock()
-        chosen = getattr(self.app, "chosen", {}).get(SWITCH)
-        if chosen and (chosen == "on") != self.vibration.on:
-            self.vibration.switch(chosen == "on")
-        if not self.hands or not self.app or now - self.looked < POLL:
+        if self.app is None:
+            return []
+        changed = self.follow_setting()
+        if changed:
+            return changed
+        ask = getattr(self.app, "extras_on", None)
+        if ask:                          # the game's own choice
+            self.vibration.follow(ask(SWITCH))
+        if self.notice and not getattr(self.app, "welcoming", False) \
+                and not getattr(self.app, "pending", None):
+            notice, self.notice = self.notice, ""
+            self.app.say(notice)
+        if not self.hands or now - self.looked < POLL:
             return []
         self.looked = now
         focused = pygame.key.get_focused()
@@ -393,8 +526,14 @@ class Controllers:
             self.clear_tip()
         self.notice_state()
         events: list = []
-        for number, hand in enumerate(self.hands.values()):
-            events += self.look(number, hand, now)
+        for number, (name, hand) in enumerate(list(self.hands.items())):
+            try:
+                read = hand.pad.read()
+            except Exception as error:   # as if it had been taken away
+                crashlog.fact(f"A controller broke: {type(error).__name__}")
+                events += self.lose(name)
+                continue
+            events += self.look(number, hand, now, read)
         return events
 
     def notice_state(self) -> None:
@@ -407,8 +546,9 @@ class Controllers:
                 self.light = None
             self.state, self.armed = state, ""
 
-    def look(self, number: int, hand: Hand, now: float) -> list:
-        buttons, left, right, lt, rt = hand.pad.read()
+    def look(self, number: int, hand: Hand, now: float, read: tuple
+             ) -> list:
+        buttons, left, right, lt, rt = read
         in_game = self.in_game
         mode = self.mode() if in_game else None
         how = mode.stick if mode else "four"
@@ -440,6 +580,7 @@ class Controllers:
             if key is not None and key not in hand.keys.values():
                 events.append(make_key(pygame.KEYUP, key))
         new = down - hand.down
+        hand.used = hand.used or bool(new)
         if not down & {*WAYS, *(f"right {way}" for way in WAYS)}:
             hand.next = 0.0
         elif new:
@@ -482,9 +623,8 @@ class Controllers:
         """A control goes down. The key that it is."""
         shift = pygame.KMOD_LSHIFT if hand.shift else 0
         if not self.in_game:
-            if self.own and (not self.app.is_on("Game controller") or (
-                    name in ("up", "down", "a", "b", "start")
-                    and not self.again)):
+            if self.own and not self.again \
+                    and name in ("up", "down", "a", "b", "start"):
                 return []                # Lantern does these itself
             return self.press_in_menu(name, hand)
         if self.own and not name.startswith("right ") \
@@ -565,6 +705,8 @@ class Controllers:
             self.app.choice = 0 if name == "lb" else len(items) - 1
             self.app.say(items[self.app.choice])
             return []
+        if name in ("lb", "rb") and getattr(self.app, "PAD_TABS", False):
+            return self.tap("tab", pygame.KMOD_LSHIFT if name == "lb" else 0)
         key = {"a": "enter", "start": "enter", "x": "backspace",
                "lb": "home", "rb": "end", "back": "f1", "up": "up",
                "down": "down", "left": "left", "right": "right",
@@ -702,33 +844,6 @@ def add_help(app: Any, lines: list[str]) -> None:
     app.page_items = lambda: lines if app.page == PAGE else items()
 
 
-def add_switch(app: Any, vibration: Vibration) -> None:
-    """The line Controller vibration in the settings of the game."""
-    main = sys.modules[type(app).__module__]
-    pages = getattr(app, "pages", None) or main.PAGES
-    options = getattr(app, "options", None) or getattr(main, "OPTIONS", None)
-    lines = [line for line in pages["Settings"] if line != SWITCH]
-    place = lines.index("Display") if "Display" in lines else len(lines)
-    pages["Settings"] = [*lines[:place], SWITCH, *lines[place:]]
-    if options is not None:
-        options[SWITCH] = ("on", "off"), "on"
-        app.chosen[SWITCH] = "on" if vibration.on else "off"
-        return
-    text, change = app.setting_text, app.change          # Football
-
-    def setting_text(name):
-        return f"{SWITCH}: {'on' if vibration.on else 'off'}" \
-            if name == SWITCH else text(name)
-
-    def change_too(name):
-        if name != SWITCH:
-            change(name)
-            return
-        vibration.switch()
-        app.say(setting_text(name), always=True)
-    app.setting_text, app.change = setting_text, change_too
-
-
 def put_in(help_lines: list[str]) -> list[str]:
     """After the pages about how to play."""
     lines = [line for line in help_lines if line != PAGE]
@@ -776,3 +891,12 @@ def install(folder: str = "", vibration: Vibration | None = None) -> None:
 
 
 install.controllers, install.done = None, False
+
+
+def stop(well: bool = True) -> None:
+    """The program ends. If an error ended it just after we began to look
+    for controllers, the mark stays, and they are off the next time."""
+    if install.controllers and install.controllers.on:
+        if not well:
+            install.controllers.mark = None
+        install.controllers.finish()

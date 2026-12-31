@@ -728,8 +728,10 @@ MENUS = [("Directional pad or left stick", "Up and down choose a line. Hold "
          ("Left and right bumper", "The first and the last line."),
          ("Back", "Help.")]
 VIBRATION = ("The controller vibrates with what happens in the game, if it "
-             "can. Controller vibration, in Settings, turns that on or off "
-             "for all LED games.")
+             "can. Controller vibration, in Settings, turns that on or off.")
+INTRO = ("You can play with a game controller, but you never need one. Turn "
+         "on Game controllers in Settings, and it works as soon as you "
+         "connect it. ")
 LANTERN = [
     ("Left stick, or left and right on the directional pad",
      "Turn. The stick can turn slowly too."),
@@ -768,8 +770,7 @@ def sections(folder: str, modes: dict[str, Mode]
 
 def text_pages(folder: str, modes: dict[str, Mode]) -> list[str]:
     """The same as pages to read in the game's own Help menu."""
-    lines = ["A game controller works as soon as you connect it. You never "
-             "need one. " + LAYOUT]
+    lines = [INTRO + LAYOUT]
     for title, rows in sections(folder, modes):
         parts = [f"{name}: {words}" for name, words in rows]
         for start in range(0, len(parts), 5):
@@ -789,8 +790,7 @@ def readme_section(folder: str, modes: dict[str, Mode]) -> str:
     def wrapped(text: str) -> str:
         return textwrap.fill(text, 78, break_on_hyphens=False)
     out = [f"## {HEADING}", wrapped(
-        "A game controller works as soon as you connect it. You never need "
-        f"one. {LAYOUT}")]
+        INTRO + LAYOUT)]
     for title, rows in sections(folder, modes):
         out += [f"### {title}", "\n".join(
             ["| Control | What it does |", "| --- | --- |",
@@ -801,8 +801,7 @@ def readme_section(folder: str, modes: dict[str, Mode]) -> str:
 def help_section(folder: str, modes: dict[str, Mode]) -> str:
     """The same as a part of the help page."""
     out = [f'<h2 id="game-controller">{HEADING}</h2>',
-           "<p>A game controller works as soon as you connect it. You never "
-           f"need one. {LAYOUT}</p>"]
+           f"<p>{INTRO}{LAYOUT}</p>"]
     for title, rows in sections(folder, modes):
         out.append(f"<h3>{html.escape(title)}</h3>")
         out.append('<table><thead><tr><th scope="col">Control</th>'

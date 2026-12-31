@@ -39,3 +39,34 @@ Name: "{autodesktop}\LED Football"; Filename: "{app}\LEDFootball.exe"; Tasks: de
 
 [Run]
 Filename: "{app}\LEDFootball.exe"; Description: "&Play LED Football now"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\LEDFootball.exe"; Flags: nowait; Check: Reopen
+
+[Code]
+{ When the program itself starts this installer to update, it gives its
+  number. Wait until it has closed, then open the new version. }
+function OpenProcess(Access: Cardinal; Inherit: Boolean;
+  Process: Cardinal): THandle; external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: THandle;
+  Milliseconds: Cardinal): Cardinal;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function InitializeSetup: Boolean;
+var
+  Process: THandle;
+begin
+  Process := OpenProcess($100000, False,
+    StrToIntDef(ExpandConstant('{param:WAITFOR|0}'), 0));
+  if Process <> 0 then
+  begin
+    WaitForSingleObject(Process, 30000);
+    CloseHandle(Process);
+  end;
+  Result := True;
+end;
+
+function Reopen: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:REOPEN|0}') = '1');
+end;

@@ -140,7 +140,8 @@ def open_line(app, *lines):
 
 def test_main_menu_has_play_settings_and_help(app):
     open_line(app)
-    assert app.page_items() == ["Play", "Settings", "Help"]
+    assert app.page_items() == ["Play", "Settings", "Help",
+                                "Check for updates"]
 
 
 def test_speed_menu_starts_on_regular_and_is_remembered(app):
@@ -195,7 +196,7 @@ def test_damaged_speed_setting_is_regular(app):
 
 def test_both_settings_start_on_and_are_remembered(app):
     open_line(app, "Settings")
-    assert app.page_items()[2:] == ["Opening announcement: on",
+    assert app.page_items()[2:5] == ["Opening announcement: on",
                                     "Sounds for blind players: on",
                                     "Game sounds: on"]
     app.key(pygame.K_DOWN)
@@ -213,8 +214,9 @@ def test_both_settings_start_on_and_are_remembered(app):
 
 def test_help_pages_and_the_way_back(app):
     open_line(app, "Help")
-    assert app.page_items() == ["Learn the sounds", "How to play", "About"]
-    for page in app.page_items():
+    pages = ["Learn the sounds", "How to play", "About"]
+    assert app.page_items()[:3] == pages
+    for page in pages:
         open_line(app, "Help", page)
         assert app.page == page and app.spoken[-1].startswith(page)
         app.key(pygame.K_ESCAPE)
@@ -226,7 +228,7 @@ def test_help_pages_and_the_way_back(app):
 
 
 def test_left_arrow_goes_back_but_never_quits(app):
-    for page in main.PAGES["Help"]:
+    for page in main.PAGES["Help"][:3]:
         open_line(app, "Help", page)
         app.key(pygame.K_LEFT)
         assert app.page == "Help" and app.spoken[-1].endswith(page)
