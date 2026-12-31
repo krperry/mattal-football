@@ -21,6 +21,7 @@ from pathlib import Path
 
 PLACE = Path(os.environ.get("APPDATA", Path.home())) / "LED Games" / "Reports"
 KEEP = 5                                 # older reports go away
+BIG = 200_000                            # bytes, and then no more of them
 WAIT = 5.0                               # seconds without an answer: a freeze
 START = 30.0                             # the same, before the first picture
 PROBLEM = "PROBLEM: "
@@ -142,6 +143,8 @@ class Log:
                 # If even this thread cannot run, C code writes the stacks.
                 canary = now
                 try:
+                    if self.path.stat().st_size > BIG:
+                        faulthandler.disable()   # it notes harmless things
                     faulthandler.dump_traceback_later(WAIT + 5,
                                                       file=self.file)
                 except (OSError, ValueError, RuntimeError):
@@ -336,6 +339,18 @@ def window_hangs(process: int) -> bool:
         return True
     user.EnumWindows(look, 0)
     return bool(found)
+
+
+def only_paused(path: Path) -> bool:
+    """Did it go on by itself after every problem in this report?"""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    problems = [line for line in text.split("\n")
+                if line.startswith(PROBLEM)]
+    return bool(problems) and all("No answer" in line for line in problems) \
+        and text.count("It went on after") >= len(problems)
 
 
 def forget(path: Path) -> None:

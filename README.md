@@ -135,6 +135,31 @@ Circle, X is Square and Y is Triangle.
 The controller vibrates with what happens in the game, if it can. Controller
 vibration, in Settings, turns that on or off.
 
+## Updates and problem reports
+
+If you installed this game by itself, it can look for a new version. Choose
+Check for updates in the main menu. If there is one, you hear its number, and
+you decide whether to install it. Your scores and settings stay. The game
+looks by itself only if you turn on Look for updates at the start, in
+Settings. Then it asks GitHub, where the game is published, and tells it
+nothing about you.
+
+If the game stops with an error or does not answer any more, it writes a
+report. The next time you open the game, it asks what to do with it. You can
+also choose Send a problem report in the Help menu. You can read the report,
+save a copy, write an email with it, or delete it. Nothing is ever sent until
+you send the email yourself.
+
+The report tells what went wrong in the game, and the versions of the game, of
+Windows and of your screen reader. Your name, your files and other personal
+information are not in it. Open the log folder shows where the reports are.
+Only the last five are kept.
+
+If you play this game in LED Games, the lines for updates and reports are in
+the Settings of LED Games instead. Game controllers, Controller vibration,
+Sounds for blind players and the Opening announcement follow the Settings of
+LED Games there, until you change one of them in this game.
+
 ## How to get past the line
 
 Three tacklers start in a wall across all three rows, so running straight

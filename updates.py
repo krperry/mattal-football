@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -56,6 +57,12 @@ def get(url: str, seconds: float = 15):
     try:
         return urllib.request.urlopen(
             urllib.request.Request(url, headers=HEADERS), timeout=seconds)
+    except urllib.error.HTTPError as error:
+        if error.code in (403, 429):     # 60 in an hour are allowed
+            raise Trouble("GitHub had too many questions from your internet "
+                          "address. Try again in an hour.") from error
+        raise Trouble("GitHub does not have it just now. Try again "
+                      "later.") from error
     except (*FAILS, ValueError) as error:
         raise Trouble("GitHub could not be reached. Check the internet "
                       "connection, and try again.") from error

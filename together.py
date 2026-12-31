@@ -262,8 +262,10 @@ class Extras:
         """Let the player read, save, send or delete a report."""
         path = crashlog.seen(path)
         about = crashlog.title_of(path) or "The game"
-        text = (f"{about} stopped because of a problem. "
-                if crash else "") + PROMISE
+        what = ("did not answer for a while, and then went on"
+                if crashlog.only_paused(path) else
+                "stopped because of a problem")
+        text = (f"{about} {what}. " if crash else "") + PROMISE
         buttons = [READ, SAVE, WRITE, DELETE, CANCEL]
         window = dialog.Dialog(self.app, "Problem report", text, buttons)
         while True:
@@ -521,8 +523,8 @@ def close_frozen(app: Any, process: Any, number: int, title: str) -> bool:
     """A program that we started does not answer. Offer to close it."""
     window = dialog.Dialog(
         app, f"{title} does not answer", "It has not answered for a while. "
-        "You can wait, or close it. If you close it, a game that you play "
-        "now is lost.", ["Close it", "Wait"],
+        "Press Alt+Tab if you are not here yet. You can wait, or close it. "
+        "If you close it, a game that you play now is lost.", ["Close it", "Wait"],
         lambda it: setattr(it, "pressed", "Wait")
         if process.poll() is not None or not stuck(number) else None, at=1)
     if window.run() != "Close it" or process.poll() is not None:
@@ -565,6 +567,7 @@ def last_words(app: Any, name: str) -> None:
         import speech
         speaker, reader, _ = (app.speaker, app.reader_running, None) \
             if app else speech.make_speaker()
+        pygame.display.quit()
         speaker(text, interrupt=True)
         if not reader():                 # Windows speech ends with us
             pygame.time.wait(7000)

@@ -519,6 +519,19 @@ def test_the_player_decides_about_a_report(make, monkeypatch, away, tmp_path):
     assert len(away[1]) < 1800 and "Nothing was sent" in app.said[-1]
 
 
+def test_a_pause_is_not_called_a_crash(make, monkeypatch):
+    monkeypatch.setattr(crashlog, "window_is_moved", lambda _: False)
+    log = a_log()
+    log.alive()
+    log.look(log.beat + 6)
+    log.look(log.beat + 0.1)
+    log.end()
+    seen = press(monkeypatch, together.CANCEL)
+    make().extras.offer(crashlog.new_reports()[0])
+    assert "did not answer for a while" in seen[0][1]
+    assert "stopped because" not in seen[0][1]
+
+
 def test_a_report_can_be_deleted_but_it_asks(make, monkeypatch):
     app, path = make(), make_problem()
     press(monkeypatch, together.DELETE, "No", together.DELETE, "Yes")
@@ -635,6 +648,15 @@ def test_without_the_internet_it_says_so(make, monkeypatch):
     app = make()
     app.extras.check()
     assert "could not be reached" in app.said[-1] and app.running
+
+
+def test_when_github_had_enough_it_says_so(monkeypatch):
+    def refuse(request, timeout):
+        raise updates.urllib.error.HTTPError(request.full_url, 403, "", {},
+                                             None)
+    monkeypatch.setattr(updates.urllib.request, "urlopen", refuse)
+    with pytest.raises(updates.Trouble, match="in an hour"):
+        updates.look("led-test", "1.0.0")
 
 
 def test_an_update_from_the_question_to_the_installer(make, monkeypatch):
