@@ -24,7 +24,7 @@ WAYS = ("up", "down", "left", "right")
 CORNERS = {("left", "up"): "home", ("right", "up"): "page up",
            ("left", "down"): "end", ("right", "down"): "page down"}
 # Buttons that do the same in every game, or things that arrows do.
-COMMON = {"f1", "backspace", "escape", *WAYS}
+COMMON = {"f1", "backspace", "grave", "escape", *WAYS}
 
 
 @dataclass
@@ -45,7 +45,7 @@ class Mode:
 
 # ---- reading the games' tables of keys -----------------------------------
 WORD = re.compile(
-    r"Page Up|Page Down|Space(?: bar)?|Enter|Delete|Backspace|Escape|Home|End"
+    r"Page Up|Page Down|Space(?: bar)?|Enter|Delete|Backspace|Grave|Escape|Home|End"
     r"|Tab|Minus|Slash|Period|Comma|Equals|Control\+\w|Shift\b|F\d+"
     r"|Arrows?(?: keys)?|arrows?\b|Up|Down|Left|Right|Number keys|Letters"
     r"|\d+ to \d+|\b[A-Z] to [A-Z]\b|\b[A-Z]\b|\b\d\b")
@@ -57,8 +57,8 @@ SPLIT = {
     "led-fencing": {"q": "One zone down", "w": "One zone up"},
     "led-karate": {"q": "Low", "e": "High"},
     "led-bowling": {"a": "To the left", "d": "To the right"},
-    "led-football-advanced": {"t": "Pass to the top receiver",
-                              "b": "Pass to the bottom receiver"},
+    "led-football-advanced": {"g": "Throw to the top receiver",
+                              "b": "Throw to the bottom receiver"},
     "led-codebreaker": {"home": "The first guess", "end": "The last guess"},
     "led-memory-match": {"home": "The start of the row",
                          "end": "The end of the row"},
@@ -251,67 +251,67 @@ PUNCH = "a=space b=x x=z y=c"
 SPECS: dict[str, dict[str, str]] = {
     # The older games: by the type of game.
     "led-auto-race": {
-        "original": "a=space x=g y=d lb=l rb=s lt=down rt=up",
-        "extended": "a=space b=v x=g y=t lb=l rb=s lt=down rt=up"},
-    "led-baseball": {"": "a=@bat b=p x=r y=g lb=c rb=s lt=b rt=r repeat=t"},
+        "original": "a=space x=g y=d lb=w rb=s lt=down rt=up",
+        "extended": "a=space b=v x=g y=t lb=w rb=s lt=down rt=up"},
+    "led-baseball": {"": "a=@bat b=t x=r y=g lb=c rb=s lt=b rt=r repeat=grave"},
     "led-basketball": {
-        "original": "a=space b=b x=l y=d lb=t rb=s lt=c rt=g",
-        "extended": "a=space b=r x=l y=d lb=t rb=s lt=c rt=b"},
+        "original": "a=space b=b x=w y=d lb=t rb=s lt=c rt=g",
+        "extended": "a=space b=r x=w y=d lb=t rb=s lt=c rt=b"},
     "led-bowling": {
-        "original": "a=space b=l x=p y=f lb=a rb=d lt=g rt=s",
+        "original": "a=space b=w x=p y=f lb=a rb=d lt=g rt=s",
         "extended": "a=space b=down x=p y=f lb=a rb=d lt=g rt=s"},
     "led-boxing": {
-        "original": "a=space b=x x=l y=p lb=t rb=s lt=x rt=g",
-        "extended": PUNCH + " lb=v rb=l lt=e rt=s",
+        "original": "a=space b=x x=d y=g lb=t rb=s lt=x rt=g",
+        "extended": PUNCH + " lb=v rb=d lt=e rt=s",
         "two": "a=period b=comma x=2 y=3 lb=4 rb=1"},
     "led-codebreaker": {
         "original": "a=enter b=backspace x=s y=a lb=p rt=enter typing",
         "extended": "a=enter b=backspace x=space y=a lb=s rb=h lt=c rt=enter "
                     "typing"},
-    "led-fencing": {"": PUNCH + " lb=q rb=w lt=l rt=s"},
+    "led-fencing": {"": PUNCH + " lb=q rb=w lt=d rt=s"},
     "led-football": {"": "a=@ahead b=c x=k y=f2 lb=shift rb=s rt=@ahead "
                          "repeat=r"},
     "led-golf": {
         "original": "a=space b=@cancel x=d y=b lb=l rb=h lt=g rt=s",
         "extended": "a=space b=@cancel x=d y=b lb=shift rb=h lt=l rt=w"},
     "led-gravity": {
-        "original": "a=@middle x=left b=right y=l lb=t rb=s",
-        "extended": "a=@dock b=m x=p y=g lt=a lb=s rb=d rt=f"},
+        "original": "a=@middle x=left b=right y=w lb=t rb=s",
+        "extended": "a=@dock b=g x=w y=g lt=a lb=s rb=d rt=f"},
     "led-hockey": {
-        "original": "a=space b=b x=l y=d lb=t rb=s lt=n rt=g",
-        "extended": "a=@bully b=p x=x y=b lb=d rb=g lt=l rt=s"},
-    "led-karate": {"": PUNCH + " lb=q rb=e lt=v rt=l"},
+        "original": "a=space b=b x=w y=d lb=t rb=s lt=c rt=g",
+        "extended": "a=@bully b=f x=x y=b lb=d rb=g lt=w rt=s"},
+    "led-karate": {"": PUNCH + " lb=q rb=e lt=v rt=d"},
     "led-lantern": {"": "own"},          # it has a pad.py of its own
     "led-ski-slalom": {
-        "original": "a=space x=d y=g lb=l rb=s lt=up rt=down",
-        "extended": "a=space b=@again x=g y=p lb=l rb=s lt=down rt=up"},
+        "original": "a=space x=d y=g lb=w rb=s lt=up rt=down",
+        "extended": "a=space b=@again x=g y=p lb=w rb=s lt=down rt=up"},
     "led-soccer": {
-        "original": "a=space b=b x=l y=d lb=t rb=s lt=c rt=g",
-        "extended": "a=space b=p x=x y=g lb=d rb=l lt=t rt=s"},
+        "original": "a=space b=b x=w y=d lb=t rb=s lt=c rt=g",
+        "extended": "a=space b=f x=x y=g lb=d rb=w lt=t rt=s"},
     "led-space-defense": {
-        "original": "a=space b=g x=l y=d rb=s",
-        "extended": "a=@fire b=up x=l y=e lb=h rb=s"},
-    "led-street-fighting": {"": PUNCH + " lb=g rb=d lt=l rt=s"},
+        "original": "a=space b=g x=w y=d rb=s",
+        "extended": "a=@fire b=up x=d y=e lb=e rb=s"},
+    "led-street-fighting": {"": PUNCH + " lb=g rb=d lt=w rt=s"},
     "led-sub-chase": {
-        "original": "a=space b=g x=l y=b lb=t rb=s",
-        "extended": "a=space b=p x=t y=g lb=l rb=s lt=h rt=a"},
+        "original": "a=space b=g x=w y=b lb=t rb=s",
+        "extended": "a=space b=f x=t y=g lb=w rb=s lt=e rt=a"},
     "led-tank-battle": {
-        "original": "a=space b=g x=l y=e lb=m rb=s",
-        "extended": "a=space b=l x=d y=m lb=z rb=x lt=h rt=s"},
+        "original": "a=space b=g x=w y=e lb=f rb=s",
+        "extended": "a=space b=w x=d y=f lb=z rb=x lt=e rt=s"},
     "led-word-arcade": {
         "original": "a=@yes b=@no x=space y=f3 lb=a rb=l lt=f2 rt=enter "
                     "repeat=f4 typing=word",
         "extended": "a=@yes b=@no x=space y=f3 lb=f2 rb=f5 lt=f6 rt=enter "
                     "repeat=f4 typing=word"},
-    "led-wrestling": {"": PUNCH + " lb=l rb=s lt=e rt=p"},
+    "led-wrestling": {"": PUNCH + " lb=d rb=s lt=e rt=g"},
     "led-card-table": {"": "menu"},
     # The newer games: by the class of the Play.
     "led-backgammon": {
         "*": "a=space b=@take_back x=g y=w lb=@die1 rb=@die2 lt=x rt=b",
         "PlayCan": "a=y b=n x=g y=w rt=b"},
     "led-basketball-advanced": {
-        "PlayOriginal": "a=space b=p x=l y=d lb=b rb=t lt=s corners",
-        "*": "a=space b=p x=tab y=d lb=b rb=l lt=c rt=t eight"},
+        "PlayOriginal": "a=space b=t x=w y=d lb=b rb=c lt=s corners",
+        "*": "a=space b=t x=tab y=d lb=b rb=l lt=c rt=v eight"},
     "led-blackjack": {
         "PlayJackpot": "a=enter b=s x=h y=x lb=p rb=d lt=c rt=enter typing",
         "PlayCounting": "a=enter x=c rt=enter typing",
@@ -341,8 +341,8 @@ SPECS: dict[str, dict[str, str]] = {
         "PlayLights": "a=space x=w y=p lb=l rb=c",
         "*": "a=space b=delete x=b y=h lb=w rb=p lt=l rt=m"},
     "led-football-advanced": {
-        "PlayOriginal": "a=space b=p x=k y=d lb=c rb=s",
-        "*": "a=space b=@long x=@run y=@short lb=t rb=b lt=l rt=k eight"},
+        "PlayOriginal": "a=space b=t x=k y=d lb=c rb=s",
+        "*": "a=space b=@long x=@run y=@short lb=g rb=b lt=f rt=k eight"},
     "led-gin-rummy": {
         "PlayJackpot": "a=enter b=delete x=s y=h lb=d rb=m lt=k rt=enter "
                        "typing",
@@ -371,7 +371,7 @@ SPECS: dict[str, dict[str, str]] = {
     "led-peg-jump": {
         "PlayPegs": "a=m x=l y=o lb=t corners pick",
         "*": "a=m b=u x=l y=o lb=t rb=k lt=s rt=x corners pick"},
-    "led-pinball": {"*": "a=space b=s x=p y=w lb=left rb=right lt=left "
+    "led-pinball": {"*": "a=space b=s x=f y=w lb=left rb=right lt=left "
                          "rt=right"},
     "led-poker": {
         "PlayDealer": "a=enter b=a x=c y=v lb=d rb=b lt=u rt=enter typing",
@@ -382,9 +382,9 @@ SPECS: dict[str, dict[str, str]] = {
         "PlayOriginal": "a=space b=delete x=p y=o lb=w rb=l lt=t rt=m",
         "*": "a=space b=u x=p y=o lb=w rb=l lt=t rt=v"},
     "led-soccer-advanced": {
-        "PlayOriginal": "a=space b=p x=h y=d lb=b rb=l lt=s rt=tab corners",
-        "*": "a=space b=p x=tab y=d lb=b rb=l lt=g rt=t eight"},
-    "led-solitaire": {"*": "a=space b=delete x=d y=u lb=f rb=e lt=o rt=h"},
+        "PlayOriginal": "a=space b=t x=v y=d lb=b rb=w lt=s rt=tab corners",
+        "*": "a=space b=t x=tab y=d lb=b rb=l lt=g rt=v eight"},
+    "led-solitaire": {"*": "a=space b=delete x=d y=u lb=f rb=e lt=g rt=h"},
     "led-spades": {"*": "a=enter b=b x=h y=t lb=y rb=l rt=s"},
     "led-tennis": {
         "PlayOriginal": "a=down x=left b=right y=w lb=g rb=s",
@@ -494,12 +494,13 @@ def make_mode(folder: str, title: str, spec: str,
     if "@bat" in spec or "@fire" in spec or "@dock" in spec:
         direct |= {"space", "enter"}
     direct |= {key for key, bound in (
-        ("space", "@bully"), ("c", "@take_back"), ("p", "@take_back"),
+        ("space", "@bully"), ("p", "@bully"),
+        ("c", "@take_back"), ("p", "@take_back"),
         ("tab", "@run"), ("d", "@short"), ("p", "@long"), ("enter", "@yes"),
         ("y", "@yes"), ("n", "@no")) if bound in spec}
     if "@again" in spec:
         direct |= {"v", "r"}
-    direct |= {"f1", "backspace"}        # they have buttons in every game
+    direct |= {"f1", "backspace", "grave"}        # they have buttons in every game
     for group in same:
         if group & direct:
             direct |= group
@@ -516,11 +517,15 @@ def make_mode(folder: str, title: str, spec: str,
         for group in same:
             if key in group:
                 told |= group
+                if folder in SWAPS and key in "wasd":
+                    # With two people these letters run, the other one asks.
+                    key = next((each for each in sorted(group)
+                                if each not in "wasd"), key)
         mode.more.append((key, words))
     if folder == "led-lantern":          # these have buttons
         mode.more = [each for each in mode.more if each[0] not in "fds"]
     if folder == "led-football":         # pausing has a button: Start
-        mode.more = [each for each in mode.more if each[0] != "p"]
+        mode.more = [each for each in mode.more if each[0] != "f"]
     return mode
 
 

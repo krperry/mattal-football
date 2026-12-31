@@ -15,7 +15,16 @@ import crashlog
 BLACK, WHITE, YELLOW, BLUE = ((10, 9, 12), (244, 244, 240), (255, 214, 64),
                               (24, 74, 150))
 KEYS = ("Press Tab or Shift+Tab to go to a button, and Enter to press it. "
-        "Backspace says the text again.")
+        "Backspace, or Grave, the key above Tab, says the text again.")
+AGAIN = pygame.K_BACKSPACE, pygame.K_BACKQUOTE    # the last message again
+
+
+def key_of(event: Any) -> int:
+    """The key of an event. The key above Tab has another letter on many
+    keyboards, so it is found by its place and is always Grave."""
+    if getattr(event, "scancode", 0) == pygame.KSCAN_GRAVE:
+        return pygame.K_BACKQUOTE
+    return event.key
 
 
 def tell(app: Any, text: str) -> None:
@@ -53,7 +62,7 @@ class Dialog:
                     # The key that opened this may still be on its way.
                     if pygame.time.get_ticks() > end \
                             and not event.mod & pygame.KMOD_ALT:
-                        self.key(event.key, bool(
+                        self.key(key_of(event), bool(
                             event.mod & pygame.KMOD_SHIFT))
                 elif event.type == pygame.MOUSEBUTTONDOWN \
                         and event.button == 1:
@@ -89,7 +98,7 @@ class Dialog:
             self.pressed = self.buttons[self.at]
         elif key == pygame.K_ESCAPE:
             self.pressed = self.buttons[-1]
-        elif key == pygame.K_BACKSPACE:
+        elif key in AGAIN:
             tell(self.app, f"{self.text} {self.button()}")
         elif key == pygame.K_F1:
             tell(self.app, KEYS)

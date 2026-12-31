@@ -3,6 +3,14 @@
 The version is in `main.py` and `pyproject.toml`, and a test checks that they
 match. Changes before 1.9.0 are in the Git history.
 
+## 1.14.0, 31 December 2026
+
+- Grave, the key above Tab, says the last message again. R still does it too.
+- Some keys moved, so that your left hand reaches them while your right hand
+  is on the arrow keys.
+- F, for freeze, pauses the game and goes on again, in place of P.
+- P still works.
+
 ## 1.13.0, 31 December 2026
 
 - **Game controllers are now off until you turn them on.** If you play with a

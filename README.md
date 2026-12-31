@@ -56,8 +56,8 @@ The drums, crowd and kickoff are made by the script.
 - S: status, and set up the next play
 - C: score and time, and set up the next play
 - K: kick, on fourth down only
-- P: pause
-- R: repeat the last message
+- F: pause (freeze), and go on
+- R, or Grave (`), the key above Tab: repeat the last message
 - F1 or H: show and speak what to do now; press again for the full help page
 - F2: also hear the rows beside you, one in each ear
 - Escape: menu

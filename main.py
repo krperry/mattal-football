@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pygame
 
+import dialog
 import gamepad
 import sounds
 import speech
@@ -16,7 +17,7 @@ from game import (COLUMNS, DEAD, DIFFICULTIES, LANES, LEVELS, LIVE, OVER,
 from picture import HEIGHT, KEYS, WIDTH, Picture
 
 NAME = "LED Football"
-VERSION = "1.13.0"                # keep the same as pyproject.toml
+VERSION = "1.14.0"                # keep the same as pyproject.toml
 ORDINALS = ("First", "Second", "Third", "Fourth")
 SPEED, DIFFICULTY, ANNOUNCER, BLIND_SOUNDS, GAME_SOUNDS = (
     "Speed", "Difficulty", "Opening announcement", "Sounds for blind players",
@@ -75,8 +76,9 @@ HELP = [
     "sets up the next play. The play starts when you first move.",
     "K kicks, on fourth down only. The computer decides between a punt and "
     "a field goal.",
-    "P pauses. R repeats the last message. F2 turns the sounds for the rows "
-    "beside you on or off. Escape goes back to the menu.",
+    "F, for freeze, pauses the game, and goes on again. R repeats the last "
+    "message, and so does Grave, the key above Tab. F2 turns the sounds for "
+    "the rows beside you on or off. Escape goes back to the menu.",
     "F1 or H tells you what to do now. Press it again for the full help in "
     "your web browser.",
     "Settings, in the main menu, has five choices. Speed is how often the "
@@ -460,7 +462,7 @@ class App:
         if g.down == 4:
             text += " It is fourth down, so you can also press K to kick."
         if self.paused:
-            text = "The game is paused. Press P to go on. " + text
+            text = "The game is paused. Press F to go on. " + text
         return text
 
     def prompt(self):
@@ -469,7 +471,7 @@ class App:
         if self.page != "game":
             return ""
         if self.paused:
-            return "PAUSED. Press P to go on."
+            return "PAUSED. Press F to go on."
         if g.state == OVER:
             return "Press Enter for the menu"
         if g.state == DEAD:
@@ -536,7 +538,7 @@ class App:
         if key == pygame.K_F1:
             self.show_help()
             return
-        elif key == pygame.K_r:
+        elif key in (pygame.K_r, pygame.K_BACKQUOTE):
             self.say(self.message)
         elif self.page == "game":
             self.game_key(key, shift)
@@ -655,7 +657,7 @@ class App:
     def pause(self, paused):
         if self.paused != paused:
             self.paused = paused
-            self.say("Paused. Press P to go on." if paused else "Go.")
+            self.say("Paused. Press F to go on." if paused else "Go.")
 
     def game_key(self, key, shift):
         g = self.game
@@ -663,7 +665,7 @@ class App:
             self.to_menu()
         elif g.state == OVER and key in (pygame.K_RETURN, pygame.K_KP_ENTER):
             self.to_menu()
-        elif key == pygame.K_p:
+        elif key in (pygame.K_f, pygame.K_p):
             if g.state != OVER:
                 self.pause(not self.paused)
         elif key == pygame.K_F2 and self.indicators:
@@ -740,7 +742,7 @@ class App:
             pressed = self.pressed[1] if self.pressed[0] > 0 else None
             self.picture.draw_game(self.screen, self.game, self.panel,
                                    self.blink, pressed)
-            hint = "P: pause   F1 or H: help   Esc: menu"
+            hint = "F: pause   F1 or H: help   Esc: menu"
         else:
             self.picture.draw_list(self.screen, self.page_items(),
                                    self.choice, self.page in READING)
@@ -768,7 +770,7 @@ class App:
                 elif event.type == pygame.KEYDOWN:
                     if event.mod & pygame.KMOD_ALT:
                         continue         # Alt+F4 closes, Alt+Tab switches
-                    self.key(event.key, bool(event.mod & pygame.KMOD_SHIFT))
+                    self.key(dialog.key_of(event), bool(event.mod & pygame.KMOD_SHIFT))
                 elif event.type == pygame.MOUSEBUTTONDOWN:
                     if event.button == 1:
                         self.click(event.pos)

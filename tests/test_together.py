@@ -566,6 +566,31 @@ def test_the_window_works_by_keyboard(make):
     assert window.pressed == "B"
 
 
+@pytest.mark.parametrize("event, key", [
+    (dict(key=pygame.K_CARET, scancode=pygame.KSCAN_GRAVE),
+     pygame.K_BACKQUOTE),                # the key above Tab in Germany
+    (dict(key=pygame.K_BACKQUOTE, scancode=pygame.KSCAN_GRAVE),
+     pygame.K_BACKQUOTE),
+    (dict(key=pygame.K_t, scancode=pygame.KSCAN_T), pygame.K_t),
+    (dict(key=pygame.K_t), pygame.K_t)])
+def test_grave_is_found_by_its_place(event, key):
+    assert dialog.key_of(pygame.event.Event(pygame.KEYDOWN, event)) == key
+
+
+def test_grave_says_the_last_message_again(make):
+    app = make()
+    for page in ("Settings", "Help"):    # in a menu
+        app.page, app.choice = page, 0
+        app.message = f"Only in {page}."
+        before, at = len(app.said), app.choice
+        app.key(pygame.K_BACKQUOTE)
+        assert app.said[before:] == [f"Only in {page}."]
+        assert (app.page, app.choice) == (page, at)
+    window = dialog.Dialog(app, "Title", "Some text.", ["A", "B"])
+    window.key(pygame.K_BACKQUOTE)
+    assert app.said[-1] == "Some text. A, button"
+
+
 def test_closing_the_window_closes_the_game(make):
     app = make()
     pygame.event.clear()

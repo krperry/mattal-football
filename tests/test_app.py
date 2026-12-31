@@ -81,10 +81,11 @@ def test_touchdown_plays_charge_then_speaks(app):
     assert "Home 7, Visitor 0" in app.spoken[-1]
 
 
-def test_pause_stops_the_defense(app):
+@pytest.mark.parametrize("pause", [pygame.K_f, pygame.K_p])
+def test_pause_stops_the_defense(app, pause):
     app.key(pygame.K_UP)
     assert app.game.state == LIVE
-    app.key(pygame.K_p)
+    app.key(pause)
     before = [list(t) for t in app.game.tacklers]
     for _ in range(100):
         app.update(0.1)

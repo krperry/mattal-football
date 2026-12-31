@@ -54,7 +54,8 @@ FIRST_REPEAT, REPEAT = 0.45, 0.13        # a direction that is held in a list
 SETTLE = 0.3                             # a window opens: who holds what?
 TIP = 4.0                                # seconds that a choice is shown
 LOCAL = {"space": "K_SPACE", "enter": "K_RETURN", "escape": "K_ESCAPE",
-         "backspace": "K_BACKSPACE", "delete": "K_DELETE", "tab": "K_TAB",
+         "backspace": "K_BACKSPACE", "grave": "K_BACKQUOTE",
+         "delete": "K_DELETE", "tab": "K_TAB",
          "home": "K_HOME", "end": "K_END", "page up": "K_PAGEUP",
          "page down": "K_PAGEDOWN", "minus": "K_MINUS", "slash": "K_SLASH",
          "period": "K_PERIOD", "comma": "K_COMMA", "up": "K_UP",
@@ -635,7 +636,7 @@ class Controllers:
                 and name not in ("ls", "rs"):
             return []
         if name == "start":
-            return self.tap("p") if self.folder == "led-football" \
+            return self.tap("f") if self.folder == "led-football" \
                 else self.tap("escape", pygame.KMOD_LSHIFT)
         if name == "back":
             self.clear_tip()
@@ -718,7 +719,7 @@ class Controllers:
         if key == "backspace" and self.folder == "led-football":
             key = "r"
         elif key == "backspace" and self.folder == "led-baseball":
-            key = "t"
+            key = "grave"
         return self.tap(key) if key else []
 
     # ---- the right stick -------------------------------------------------
