@@ -284,6 +284,47 @@ def test_only_a_controller_in_use_stops_the_game(make, tmp_path, used):
     assert bool(stopped) == used
 
 
+def test_a_lost_controller_ends_no_game(make, tmp_path):
+    """Baseball once ended here with an error."""
+    app = make()
+    it = controllers_of(app, tmp_path)
+    app.choice = 0
+    app.key(pygame.K_RETURN)
+    if app.page != "game":               # Card Table has other programs
+        pytest.skip("no game in this program")
+    for key in (pygame.K_p, pygame.K_SPACE, pygame.K_RIGHT):
+        app.key(key)
+        app.update(0.05)
+    it.hands = {4: gamepad.Hand(BadPad())}
+    it.hands[4].used = True
+    it.event(pygame.event.Event(pygame.JOYDEVICEREMOVED, instance_id=4))
+    assert it.hands == {} and app.running
+
+
+# ---- a computer without sound or a screen --------------------------------
+def test_it_starts_without_a_sound_device_and_says_so(make, monkeypatch):
+    really = pygame.mixer.init
+
+    def init(*args, **more):
+        if os.environ.get("SDL_AUDIODRIVER") != "dummy":
+            raise pygame.error("no sound device")
+        really(*args, **more)
+    pygame.mixer.quit()
+    monkeypatch.setenv("SDL_AUDIODRIVER", "wasapi")
+    monkeypatch.setattr(pygame.mixer, "init", init)
+
+    app = make()
+    assert not app.sound_ok
+    app.greet(0)
+    app.update(0.1)
+    assert "no game sounds" in app.said[-1]
+
+
+def test_it_starts_when_windows_lists_no_screen(make, monkeypatch):
+    monkeypatch.setattr(pygame.display, "get_desktop_sizes", lambda: [])
+    make().draw()
+
+
 # ---- speech --------------------------------------------------------------
 class Voice:
     def __init__(self, name, broken=False):
